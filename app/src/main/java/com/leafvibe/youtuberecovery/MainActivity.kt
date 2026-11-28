@@ -625,7 +625,7 @@ private fun normalizeYouTubeChannelUrl(raw: String): String? {
     return runCatching {
         val uri = Uri.parse(if (value.startsWith("http://") || value.startsWith("https://")) value else "https://$value")
         val host = uri.host.orEmpty().lowercase()
-        val path = uri.path.orEmpty().trim("/")
+        val path = uri.path.orEmpty().trim('/')
         val validHost = host == "youtube.com" || host == "www.youtube.com" || host == "m.youtube.com"
         val validPath = path.startsWith("@") || path.startsWith("channel/UC") || path.startsWith("c/") || path.startsWith("user/")
         if (validHost && validPath) "https://www.youtube.com/$path" else null
