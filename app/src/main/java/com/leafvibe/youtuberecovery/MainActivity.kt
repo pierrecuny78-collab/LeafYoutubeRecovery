@@ -33,9 +33,12 @@ import androidx.compose.ui.platform.LocalContext
 import org.json.JSONArray
 import org.json.JSONObject
 
-private val Navy=Color(0xFF0F1B2B)
-private val Green=Color(0xFF22C55E)
-private val Panel=Color(0xFF17283B)
+private val Navy=Color(0xFFDCCBB1)
+private val Green=Color(0xFF206B4D)
+private val Panel=Color(0xFFF0E5D5)
+private val LeafBrown=Color(0xFF6B4935)
+private val LeafGold=Color(0xFFC5A46D)
+private val LeafSand=Color(0xFFB69A7B)
 private val defaults=listOf("Divertissement","Jeux vidéo","Jeux de société","Mode","Technologie","Musique","Cuisine","Voyages","Sport","Éducation","Autres","Non classées")
 data class Channel(val id:String,val name:String,val url:String,val category:String,val notes:String="",val videos:String="",val playlists:String="",val favorite:Boolean=false,val collection:String="",val description:String="",val videoFolders:String="{}",val avatarUrl:String="",val socialLinks:String="")
 
@@ -48,9 +51,9 @@ class MainActivity:ComponentActivity(){
  override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);if(!prefs.getBoolean("dock_v04_migrated",false)){val all=setOf("LeafPlayer","LeafTranscript","LeafTranslate","LeafSummary","LeafSubtitles","LeafChapters","LeafLinks","LeafVocabulary","LeafNotes","LeafSimilar","LeafDiscover","LeafPlaylist","LeafGraph","LeafStats","LeafSound","LeafColour","LeafBridge","LeafTracker","LeafWallpaper","LeafSearch","LeafExport");prefs.edit().putStringSet("home_tools",(prefs.getStringSet("home_tools",emptySet())?:emptySet())+all).putBoolean("dock_v04_migrated",true).apply()}
  if(!prefs.getBoolean("dock_v05_migrated",false)){prefs.edit().putStringSet("home_tools",(prefs.getStringSet("home_tools",emptySet())?:emptySet())+setOf("LeafActu")).putBoolean("dock_v05_migrated",true).apply()};setContent{
   var cats by remember{mutableStateOf(readCategories())};var channels by remember{mutableStateOf(load())};var selected by remember{mutableStateOf<Channel?>(null)};var showVideoLibrary by remember{mutableStateOf(false)};var requestedVideoTool by remember{mutableStateOf<String?>(null)}
-  MaterialTheme(colorScheme=darkColorScheme(primary=Green,background=Navy,surface=Panel,onPrimary=Navy,onBackground=Color.White,onSurface=Color.White)){
+  MaterialTheme(colorScheme=lightColorScheme(primary=Green,onPrimary=Color.White,background=Navy,surface=Panel,onSurface=LeafBrown,secondary=LeafGold,outline=LeafSand)){
    if(showVideoLibrary) VideoLibrary(channels,{updated->channels=updated;save(updated)},{showVideoLibrary=false;requestedVideoTool=null},{u->startActivity(Intent(this@MainActivity,LeafPlayerActivity::class.java).putExtra("video_url",u))},{channelId->selected=channels.firstOrNull{it.id==channelId};showVideoLibrary=false;requestedVideoTool=null},requestedVideoTool)
-   else if(selected==null) Home(cats,channels,{cats=it;saveCategories(it)},{channels=it;save(it)},{selected=it},{q->startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://www.youtube.com/results?search_query="+Uri.encode(q))))},{tool->requestedVideoTool=tool;showVideoLibrary=true})
+   else if(selected==null) Home(cats,channels,{cats=it;saveCategories(it)},{channels=it;save(it)},{selected=it},{q->startActivity(Intent(this@MainActivity,LeafSearchActivity::class.java).putExtra("search_query",q))},{tool->requestedVideoTool=tool;showVideoLibrary=true})
    else Detail(selected!!,cats,{selected=null},{u->channels=channels.map{if(it.id==u.id)u else it};save(channels);selected=u},{channels=channels.filterNot{it.id==selected!!.id};save(channels);selected=null},{u->startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(if(u.startsWith("http"))u else "https://www.youtube.com/$u")))})
   }
  }}
