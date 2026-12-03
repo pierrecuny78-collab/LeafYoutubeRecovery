@@ -59,6 +59,8 @@ object LeafBackupImporter {
             val item=currentChannels.optJSONObject(i) ?: continue
             channelByKey[channelKey(item)]=JSONObject(item.toString())
         }
+        val videoCategorySet=linkedSetOf<String>().apply { readArray(prefs.getString("video_categories","[]")).let { a -> for(i in 0 until a.length()) a.optString(i).takeIf{it.isNotBlank()}?.let(::add) } }
+        if(videoCategorySet.isEmpty()) videoCategorySet.addAll(listOf("À classer","À regarder","À revoir","Favoris","Tutoriels","Musique","Divertissement","Jeux vidéo","Autres"))
         val categorySet=linkedSetOf<String>().apply {
             readArray(prefs.getString("categories","[]")).let { a -> for(i in 0 until a.length()) a.optString(i).takeIf{it.isNotBlank()}?.let(::add) }
         }
@@ -96,6 +98,7 @@ object LeafBackupImporter {
                 videosMerged += incoming.optString("videos").lines().count{it.isNotBlank()}
             }
             root.optJSONArray("categories")?.let { a -> for(i in 0 until a.length()) a.optString(i).takeIf{it.isNotBlank()}?.let(categorySet::add) }
+            root.optJSONArray("videoCategories")?.let { a -> for(i in 0 until a.length()) a.optString(i).takeIf{it.isNotBlank()}?.let(videoCategorySet::add) }
             listOf("videoFavorites" to importedFavorites,"videoHistory" to importedHistory).forEach { (field,target) ->
                 root.optJSONArray(field)?.let{a->for(i in 0 until a.length()) a.optString(i).takeIf{it.isNotBlank()}?.let(target::add)}
             }
@@ -114,6 +117,7 @@ object LeafBackupImporter {
         prefs.edit()
             .putString("channels",outChannels.toString())
             .putString("categories",JSONArray(categorySet.toList()).toString())
+            .putString("video_categories",JSONArray(videoCategorySet.toList()).toString())
             .putStringSet("video_favorites",importedFavorites)
             .putStringSet("video_history",importedHistory)
             .putString("video_history_timestamps",times.toString())
