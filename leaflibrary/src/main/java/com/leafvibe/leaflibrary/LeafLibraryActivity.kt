@@ -25,9 +25,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 
-private val LeafGreen=androidx.compose.ui.graphics.Color(0xFF22C55E)
-private val LeafNavy=androidx.compose.ui.graphics.Color(0xFF0F1B2B)
-private val LeafPanel=androidx.compose.ui.graphics.Color(0xFF17283B)
+private val LeafGreen=androidx.compose.ui.graphics.Color(0xFF206B4D)
+private val LeafNavy=androidx.compose.ui.graphics.Color(0xFFDCCBB1)
+private val LeafPanel=androidx.compose.ui.graphics.Color(0xFFF0E5D5)
 
 class LeafLibraryActivity:ComponentActivity(){
     override fun onCreate(savedInstanceState:Bundle?){
@@ -67,7 +67,7 @@ private fun LeafLibraryScreen(moduleId:String,store:LeafLibraryStore){
         if(uri!=null){val saved=store.importApk(uri);if(saved!=null){apks=store.listApks();message="APK enregistré : $saved"}else message="Import APK impossible."}
     }
 
-    MaterialTheme(colorScheme=darkColorScheme(primary=LeafGreen,background=LeafNavy,surface=LeafPanel,onPrimary=LeafNavy)){
+    MaterialTheme(colorScheme=lightColorScheme(primary=LeafGreen,onPrimary=androidx.compose.ui.graphics.Color.White,background=LeafNavy,surface=LeafPanel,onSurface=androidx.compose.ui.graphics.Color(0xFF6B4935),secondary=androidx.compose.ui.graphics.Color(0xFFC5A46D))){
         Column(Modifier.fillMaxSize().padding(12.dp)) {
             Text("LeafLibrary",style=MaterialTheme.typography.headlineMedium,color=LeafGreen)
             Text("Module : $moduleId",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
