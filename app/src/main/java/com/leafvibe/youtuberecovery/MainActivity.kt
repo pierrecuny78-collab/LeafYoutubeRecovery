@@ -365,13 +365,19 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
     var globalPlaylists by remember { mutableStateOf(runCatching { JSONObject(context.getSharedPreferences("leaf_youtube_recovery", Context.MODE_PRIVATE).getString("global_video_playlists", "{}") ?: "{}") }.getOrDefault(JSONObject())) }
     var playlistDialogVideo by remember { mutableStateOf<LibraryVideo?>(null) }
     var createPlaylistDialog by remember { mutableStateOf(false) }
+    var manageFoldersDialog by remember { mutableStateOf(false) }
+    var newFolderName by remember { mutableStateOf("") }
+    var renameFolderFrom by remember { mutableStateOf<String?>(null) }
+    var renameFolderText by remember { mutableStateOf("") }
+    var deleteFolderName by remember { mutableStateOf<String?>(null) }
+    var removeVideoTarget by remember { mutableStateOf<LibraryVideo?>(null) }
     var newPlaylistName by remember { mutableStateOf("") }
     var playlistFilter by remember { mutableStateOf("Toutes") }
     var managePlaylistsDialog by remember { mutableStateOf(false) }
     var renamePlaylistName by remember { mutableStateOf<String?>(null) }
     var renamedPlaylistText by remember { mutableStateOf("") }
     var deletePlaylistName by remember { mutableStateOf<String?>(null) }
-    val folders = listOf("À classer","À regarder","À revoir","Favoris","Tutoriels","Musique","Divertissement","Jeux vidéo","Autres")
+    var folders by remember { mutableStateOf(runCatching { val raw=videoPrefs.getString("video_categories",null); if(raw.isNullOrBlank()) listOf("À classer","À regarder","À revoir","Favoris","Tutoriels","Musique","Divertissement","Jeux vidéo","Autres") else { val arr=JSONArray(raw); (0 until arr.length()).map { arr.getString(it) }.filter { it.isNotBlank() }.distinct().let { if("À classer" in it) it else listOf("À classer")+it } } }.getOrDefault(listOf("À classer","À regarder","À revoir","Favoris","Tutoriels","Musique","Divertissement","Jeux vidéo","Autres"))) }
     val playlistNames = globalPlaylists.keys().asSequence().toList().sorted()
     fun savePlaylists(updated: JSONObject) {
         globalPlaylists = updated
@@ -404,7 +410,8 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
         Text("${allVideos.size} vidéos · ${watchingCount} en cours · ${finishedCount} terminées",color=Color.LightGray)
         Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             Button(onClick={createPlaylistDialog=true}, modifier=Modifier.weight(1f)) { Text("+ Nouvelle playlist") }
-            OutlinedButton(onClick={managePlaylistsDialog=true}, enabled=playlistNames.isNotEmpty()) { Text("Gérer") }
+            OutlinedButton(onClick={managePlaylistsDialog=true}, enabled=playlistNames.isNotEmpty()) { Text("Playlists") }
+            OutlinedButton(onClick={manageFoldersDialog=true}) { Text("Catégories") }
             OutlinedButton(onClick={
                 favoriteVideoIds=videoPrefs.getStringSet("video_favorites",emptySet())?.toSet() ?: emptySet()
                 historyVideoIds=videoPrefs.getStringSet("video_history",emptySet())?.toSet() ?: emptySet()
@@ -488,6 +495,7 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
                             TextButton(onClick={playTool(context,video.url,"LeafSubtitles")}) { Text("Sous-titres") }
                             TextButton(onClick={playTool(context,video.url,"LeafVocabulary")}) { Text("Vocabulaire") }
                             TextButton(onClick={playlistDialogVideo=video}) { Text("Playlist") }
+                            TextButton(onClick={removeVideoTarget=video}) { Text("Retirer",color=MaterialTheme.colorScheme.error) }
                         }
                         val toolVideoKey = videoId ?: video.url
                         val hasNotes = !videoPrefs.getString("notes_$toolVideoKey", "").isNullOrBlank()
@@ -618,6 +626,105 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
             dismissButton={TextButton(onClick={deletePlaylistName=null}) { Text("Annuler") }}
         )
     }
+
+    if (manageFoldersDialog) AlertDialog(
+        onDismissRequest={manageFoldersDialog=false},
+        title={Text("Catégories de vidéos")},
+        text={Column(Modifier.heightIn(max=440.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            Text("Crée tes propres catégories, puis classe chaque vidéo dedans. Les catégories sont communes à toutes les chaînes.")
+            folders.forEach { folder ->
+                Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+                    Text(folder,modifier=Modifier.weight(1f),fontWeight=FontWeight.SemiBold)
+                    TextButton(onClick={renameFolderFrom=folder;renameFolderText=folder;manageFoldersDialog=false}) { Text("Renommer") }
+                    if(folder!="À classer") TextButton(onClick={deleteFolderName=folder;manageFoldersDialog=false}) { Text("Supprimer",color=MaterialTheme.colorScheme.error) }
+                }
+            }
+            OutlinedTextField(value=newFolderName,onValueChange={newFolderName=it},singleLine=true,label={Text("Nouvelle catégorie")},modifier=Modifier.fillMaxWidth())
+            Button(onClick={
+                val name=newFolderName.trim()
+                if(name.isNotBlank() && name !in folders) {
+                    folders=folders+name
+                    videoPrefs.edit().putString("video_categories",JSONArray(folders).toString()).apply()
+                    newFolderName=""
+                }
+            },enabled=newFolderName.trim().isNotBlank() && newFolderName.trim() !in folders,modifier=Modifier.fillMaxWidth()) { Text("Créer la catégorie") }
+        }},
+        confirmButton={TextButton(onClick={manageFoldersDialog=false}) { Text("Terminé") }}
+    )
+    renameFolderFrom?.let { oldName ->
+        AlertDialog(onDismissRequest={renameFolderFrom=null},
+            title={Text("Renommer la catégorie")},
+            text={OutlinedTextField(value=renameFolderText,onValueChange={renameFolderText=it},singleLine=true,label={Text("Nouveau nom")})},
+            confirmButton={TextButton(onClick={
+                val newName=renameFolderText.trim()
+                if(newName.isNotBlank() && newName!="À classer" && (newName==oldName || newName !in folders)) {
+                    val updatedChannels=channels.map { channel ->
+                        val map=runCatching { JSONObject(channel.videoFolders) }.getOrDefault(JSONObject())
+                        map.keys().asSequence().toList().forEach { key -> if(map.optString(key)==oldName) map.put(key,newName) }
+                        channel.copy(videoFolders=map.toString())
+                    }
+                    saveChannels(updatedChannels)
+                    folders=folders.map { if(it==oldName) newName else it }
+                    videoPrefs.edit().putString("video_categories",JSONArray(folders).toString()).apply()
+                    if(folderFilter==oldName) folderFilter=newName
+                }
+                renameFolderFrom=null
+            }) { Text("Enregistrer") }},
+            dismissButton={TextButton(onClick={renameFolderFrom=null}) { Text("Annuler") }}
+        )
+    }
+    deleteFolderName?.let { name ->
+        AlertDialog(onDismissRequest={deleteFolderName=null},
+            title={Text("Supprimer « $name » ?")},
+            text={Text("Les vidéos classées dans cette catégorie seront replacées dans « À classer ». Elles ne seront pas supprimées.")},
+            confirmButton={TextButton(onClick={
+                val updatedChannels=channels.map { channel ->
+                    val map=runCatching { JSONObject(channel.videoFolders) }.getOrDefault(JSONObject())
+                    map.keys().asSequence().toList().forEach { key -> if(map.optString(key)==name) map.put(key,"À classer") }
+                    channel.copy(videoFolders=map.toString())
+                }
+                saveChannels(updatedChannels)
+                folders=folders.filterNot { it==name }
+                videoPrefs.edit().putString("video_categories",JSONArray(folders).toString()).apply()
+                if(folderFilter==name) folderFilter="Toutes"
+                deleteFolderName=null
+            }) { Text("Supprimer") }},
+            dismissButton={TextButton(onClick={deleteFolderName=null}) { Text("Annuler") }}
+        )
+    }
+    removeVideoTarget?.let { target ->
+        AlertDialog(onDismissRequest={removeVideoTarget=null},
+            title={Text("Retirer cette vidéo ?")},
+            text={Text("La vidéo sera retirée de la bibliothèque de sa chaîne. Les autres vidéos ne seront pas touchées.")},
+            confirmButton={TextButton(onClick={
+                val updatedChannels=channels.map { channel ->
+                    if(channel.id!=target.channelId) channel else {
+                        val remaining=channel.videos.lines().map { it.trim() }.filter { it.isNotBlank() && it!=target.url }
+                        val map=runCatching { JSONObject(channel.videoFolders) }.getOrDefault(JSONObject())
+                        map.remove(target.url)
+                        channel.copy(videos=remaining.joinToString("\\n"),videoFolders=map.toString())
+                    }
+                }
+                saveChannels(updatedChannels)
+                val key=extractYouTubeVideoId(target.url) ?: target.url
+                favoriteVideoIds=favoriteVideoIds-key
+                historyVideoIds=historyVideoIds-key
+                videoPrefs.edit().putStringSet("video_favorites",favoriteVideoIds).putStringSet("video_history",historyVideoIds).apply()
+                val statuses=JSONObject(watchStatuses.toString()).apply { remove(key) }
+                watchStatuses=statuses
+                videoPrefs.edit().putString("video_watch_statuses",statuses.toString()).apply()
+                val updatedPlaylists=JSONObject(globalPlaylists.toString())
+                updatedPlaylists.keys().asSequence().toList().forEach { playlist ->
+                    val urls=playlistUrls(playlist).filterNot { it==target.url }
+                    updatedPlaylists.put(playlist,JSONArray(urls))
+                }
+                savePlaylists(updatedPlaylists)
+                removeVideoTarget=null
+            }) { Text("Retirer") }},
+            dismissButton={TextButton(onClick={removeVideoTarget=null}) { Text("Annuler") }}
+        )
+    }
+
     playlistDialogVideo?.let { video ->
         AlertDialog(onDismissRequest={playlistDialogVideo=null}, title={Text("Ajouter à une playlist")}, text={Column(Modifier.heightIn(max=360.dp).verticalScroll(rememberScrollState())) {
             if(playlistNames.isEmpty()) Text("Crée d’abord une playlist commune.")
