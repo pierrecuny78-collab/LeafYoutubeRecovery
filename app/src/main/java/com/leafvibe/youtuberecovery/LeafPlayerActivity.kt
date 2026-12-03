@@ -20,9 +20,11 @@ import android.widget.LinearLayout.LayoutParams
 import org.json.JSONObject
 
 class LeafPlayerActivity : Activity() {
-    private val navy = Color.rgb(15, 27, 43)
-    private val panel = Color.rgb(23, 40, 59)
-    private val green = Color.rgb(34, 197, 94)
+    private val navy = Color.rgb(220, 203, 177)
+    private val panel = Color.rgb(240, 229, 213)
+    private val green = Color.rgb(32, 107, 77)
+    private val brown = Color.rgb(107, 73, 53)
+    private val gold = Color.rgb(197, 164, 109)
     private lateinit var tools: MutableSet<String>
     private lateinit var toolRow: LinearLayout
     private var currentVideoId: String = ""
@@ -108,10 +110,39 @@ class LeafPlayerActivity : Activity() {
         } else {
             content.addView(TextView(this).apply {
                 text = "Lien vidéo non reconnu. Ajoute une URL YouTube valide (youtube.com/watch?v=… ou youtu.be/…)."
-                setTextColor(Color.WHITE)
+                setTextColor(brown)
             })
         }
 
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        actions.addView(Button(this).apply {
+            text = if ((prefs.getStringSet("video_favorites", emptySet()) ?: emptySet()).contains(currentVideoId)) "★ Favori" else "☆ Favori"
+            setOnClickListener {
+                val set = (prefs.getStringSet("video_favorites", emptySet()) ?: emptySet()).toMutableSet()
+                if (!set.add(currentVideoId)) set.remove(currentVideoId)
+                prefs.edit().putStringSet("video_favorites", set).apply()
+                text = if (set.contains(currentVideoId)) "★ Favori" else "☆ Favori"
+            }
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        actions.addView(Button(this).apply {
+            text = "＋ File"
+            setOnClickListener {
+                val queue = (prefs.getStringSet("video_queue", emptySet()) ?: emptySet()).toMutableSet()
+                queue.add(currentVideoId)
+                prefs.edit().putStringSet("video_queue", queue).apply()
+                Toast.makeText(this@LeafPlayerActivity, "Vidéo ajoutée à la file LeafQueue", Toast.LENGTH_SHORT).show()
+            }
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        actions.addView(Button(this).apply {
+            text = "✓ Vue"
+            setOnClickListener {
+                val statuses = runCatching { JSONObject(prefs.getString("video_watch_statuses", "{}") ?: "{}") }.getOrDefault(JSONObject())
+                statuses.put(currentVideoId, "watched")
+                prefs.edit().putString("video_watch_statuses", statuses.toString()).apply()
+                Toast.makeText(this@LeafPlayerActivity, "Vidéo marquée comme regardée", Toast.LENGTH_SHORT).show()
+            }
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        content.addView(actions)
         content.addView(TextView(this).apply {
             text = "MES APPLICATIONS VIDÉO"
             textSize = 17f
@@ -121,7 +152,7 @@ class LeafPlayerActivity : Activity() {
         content.addView(TextView(this).apply {
             text = "Appuie sur un outil pour ouvrir sa fiche. Tu peux personnaliser cette barre."
             textSize = 12f
-            setTextColor(Color.LTGRAY)
+            setTextColor(brown)
         })
         val toolScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
         toolRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 8, 0, 8) }
@@ -165,7 +196,7 @@ class LeafPlayerActivity : Activity() {
         tools.forEach { name ->
             toolRow.addView(Button(this).apply {
                 text = name.removePrefix("Leaf")
-                setTextColor(navy)
+                setTextColor(Color.WHITE)
                 setBackgroundColor(green)
                 setOnClickListener { showTool(name) }
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(46)).apply { setMargins(4, 0, 4, 0) })
