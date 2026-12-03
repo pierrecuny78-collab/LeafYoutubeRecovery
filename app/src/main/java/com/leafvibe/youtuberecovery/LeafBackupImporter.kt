@@ -64,7 +64,7 @@ object LeafBackupImporter {
         }
         val importedFavorites=linkedSetOf<String>().apply{addAll(prefs.getStringSet("video_favorites",emptySet())?:emptySet())}
         val importedHistory=linkedSetOf<String>().apply{addAll(prefs.getStringSet("video_history",emptySet())?:emptySet())}
-        val tools=JSONObject(prefs.getString("video_tools_backup","{}")?:"{}")
+        val importedToolValues=mutableMapOf<String,String>()
         val times=JSONObject(prefs.getString("video_history_timestamps","{}")?:"{}")
         val statuses=JSONObject(prefs.getString("video_watch_statuses","{}")?:"{}")
         val playlists=runCatching{JSONObject(prefs.getString("global_video_playlists","{}")?:"{}")}.getOrDefault(JSONObject())
@@ -101,7 +101,7 @@ object LeafBackupImporter {
             }
             root.optJSONObject("videoHistoryTimestamps")?.let { incoming -> incoming.keys().forEach { k -> if(incoming.optLong(k)>times.optLong(k)) times.put(k,incoming.optLong(k)) } }
             root.optJSONObject("videoWatchStatuses")?.let { incoming -> incoming.keys().forEach { k -> if(!statuses.has(k)) statuses.put(k,incoming.optString(k)) } }
-            root.optJSONObject("videoTools")?.let { incoming -> incoming.keys().forEach{k->if(!tools.has(k)) tools.put(k,incoming.opt(k))} }
+            root.optJSONObject("videoTools")?.let { incoming -> incoming.keys().forEach{k->if(!prefs.contains(k) && !importedToolValues.containsKey(k)) importedToolValues[k]=incoming.optString(k)} }
             val incomingPlaylists=root.optJSONObject("globalVideoPlaylists") ?: runCatching{JSONObject(root.optString("globalVideoPlaylists","{}"))}.getOrNull()
             incomingPlaylists?.keys()?.forEach { name ->
                 val all=((playlists.optJSONArray(name)?.let{a->(0 until a.length()).map{a.optString(it)}}?:emptyList())+
@@ -118,9 +118,9 @@ object LeafBackupImporter {
             .putStringSet("video_history",importedHistory)
             .putString("video_history_timestamps",times.toString())
             .putString("video_watch_statuses",statuses.toString())
-            .putString("video_tools_backup",tools.toString())
             .putString("global_video_playlists",playlists.toString())
             .putStringSet("backup_import_sha256",seen)
+            .also { editor -> importedToolValues.forEach { (key,value) -> editor.putString(key,value) } }
             .apply()
         val message="$filesRead fichier(s) importé(s), $skipped ignoré(s), $channelsAdded nouvelle(s) chaîne(s)."
         val decoded=channelByKey.values.map { o -> Channel(o.optString("id"),o.optString("name"),o.optString("url"),o.optString("category","Non classées"),o.optString("notes"),o.optString("videos"),o.optString("playlists"),o.optBoolean("favorite"),o.optString("collection"),o.optString("description"),o.optString("videoFolders","{}"),o.optString("avatarUrl"),o.optString("socialLinks")) }
