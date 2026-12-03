@@ -134,3 +134,10 @@
 - [ ] Résolution automatique des noms/descriptions depuis l'API YouTube (nécessite une stratégie API et une clé fournie par l'utilisateur).
 - [ ] Import/export JSON par sélecteur de fichier Android avec aperçu et restauration contrôlée.
 - [ ] Tests instrumentés sur Android réel, notamment lecture WebView, arrière-plan et reprise d'activité.
+
+
+## 0.10.0 — Fiches de chaînes et LeafTranscribe
+- [x] Enrichir les fiches de chaînes avec photo de profil et liens sociaux.
+- [x] Ajouter une recherche de chaîne qui tente de récupérer automatiquement son nom, son URL, sa photo et sa description publique.
+- [x] Préserver ces nouvelles données dans les sauvegardes JSON et les imports précédents.
+- [x] Ajouter LeafTranscribe : navigateur intégré avec favoris de sites, recherche web et navigation sans quitter l'application.
