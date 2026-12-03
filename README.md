@@ -139,3 +139,7 @@ Depuis Accueil > Importer > Choisir plusieurs fichiers JSON / ZIP. Les fichiers 
 - Les modules tiers listés dans la barre sont des raccourcis/espaces d'intégration tant que leur APK ou leur écran spécialisé n'est pas connecté.
 - La lecture vidéo utilise le lecteur officiel YouTube intégré et nécessite Internet ; les vidéos dont l'intégration est interdite ne pourront pas être lues dans LeafPlayer.
 - L'import groupé prend en charge les sauvegardes JSON LeafYoutubeRecovery et les ZIP qui contiennent ces JSON ; il ne convertit pas automatiquement les formats JSON arbitraires d'autres applications.
+
+
+### 0.12.1
+Correction du gestionnaire de barre inférieure : aucun module Leaf n'est lancé lors de l'ouverture du panneau de personnalisation. La barre n'affiche que les modules cochés ; migration des installations existantes vers une sélection initiale minimale. Les applications installées sont détectées sans les démarrer.
