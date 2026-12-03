@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.documentfile.provider.DocumentFile
+import androidx.core.content.FileProvider
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -19,6 +20,7 @@ class LeafLibraryStore(private val context:Context, val moduleId:String) {
     fun setTree(uri:Uri) {
         context.contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
         prefs.edit().putString("sd_tree_uri",uri.toString()).apply()
+        sdModuleDirectory(true)
     }
 
     private fun sdModuleDirectory(create:Boolean):DocumentFile? {
@@ -85,11 +87,11 @@ class LeafLibraryStore(private val context:Context, val moduleId:String) {
 
     fun installApk(name:String) {
         val sd=sdModuleDirectory(false)?.findFile(name)
-        val uri=sd?.uri ?: Uri.fromFile(File(internalDirectory(),name))
+        val uri=sd?.uri ?: FileProvider.getUriForFile(context,"${context.packageName}.leaflibrary.fileprovider",File(internalDirectory(),name))
         val intent=Intent(Intent.ACTION_VIEW).setDataAndType(uri,"application/vnd.android.package-archive")
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(intent)
     }
 
-    fun storageDescription():String = if(treeUri!=null && sdModuleDirectory(false)!=null)"Carte SD · LeafLibrary/$safeModule" else "Stockage interne · choisissez la carte SD pour la priorité"
+    fun storageDescription():String = if(treeUri!=null && runCatching{sdModuleDirectory(true)?.canWrite()==true}.getOrDefault(false))"Carte SD · LeafLibrary/$safeModule" else "Stockage interne · choisissez la carte SD pour la priorité"
 }
