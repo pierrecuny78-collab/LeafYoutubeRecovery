@@ -1,4 +1,4 @@
-# LeafYoutubeRecovery 0.9.0
+# LeafYoutubeRecovery 0.10.0
 
 Application Android native de gestion de chaînes et de vidéos YouTube. Identité LeafColour : bleu nuit #0F1B2B et vert #22C55E.
 
