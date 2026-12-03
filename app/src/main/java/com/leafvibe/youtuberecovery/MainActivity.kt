@@ -65,6 +65,7 @@ class MainActivity:ComponentActivity(){
  Column(Modifier.fillMaxSize().padding(p).padding(16.dp)){
  Text("LEAF COLOUR",color=Green,fontWeight=FontWeight.Bold);Text("YoutubeRecovery",style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold);Text("Bibliothèque de chaînes YouTube",color=Color.LightGray)
  Button(onClick={openLibrary(null)},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Green,contentColor=Navy)){Text("Ouvrir la bibliothèque vidéo globale  ·  "+channels.sumOf{it.videos.lines().count{line->line.isNotBlank()}}+" vidéos")}
+ Button(onClick={context.startActivity(Intent(context,com.leafvibe.leaflibrary.LeafLibraryActivity::class.java).putExtra("leaf_module_id","leaf-youtube-recovery"))},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Panel,contentColor=Green)){Text("Ouvrir LeafLibrary · sites, applications et APK")}
  OutlinedTextField(query,{query=it},Modifier.fillMaxWidth(),placeholder={Text("Rechercher mes chaînes")},leadingIcon={Icon(Icons.Default.Search,null)},singleLine=true)
  TextButton(onClick={search(query)},enabled=query.isNotBlank()){Text("Rechercher sur YouTube")}
  Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Text("Catégories",style=MaterialTheme.typography.titleLarge);Spacer(Modifier.weight(1f));TextButton(onClick={editing=null;catName="";catDialog=true}){Icon(Icons.Default.Add,null);Text("Ajouter")}}
