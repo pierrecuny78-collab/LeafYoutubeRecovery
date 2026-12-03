@@ -1,4 +1,4 @@
-# LeafYoutubeRecovery 0.10.0
+# LeafYoutubeRecovery 0.12.0
 
 Application Android native de gestion de chaînes et de vidéos YouTube. Identité LeafColour : bleu nuit #0F1B2B et vert #22C55E.
 
@@ -120,3 +120,22 @@ Application ID : `com.leafvibe.youtuberecovery`
 - Normalisation des URL de chaînes et refus des doublons exacts.
 - Recherche étendue aux descriptions et notes des chaînes.
 - Les liens non reconnus affichent une explication au lieu d'enregistrer une fiche inutilisable.
+
+
+## Version 0.12.0 — Barre Leaf et sauvegardes groupées
+- Gestionnaire de barre inférieure enrichi : tous les modules Leaf connus sont listés, cochables/décochables, avec actions Tout cocher et Tout décocher.
+- Les sélections de la barre restent enregistrées localement dans les préférences de LeafYoutubeRecovery.
+- Import multiple de fichiers JSON via le sélecteur Android (plusieurs fichiers en une opération).
+- Import des archives ZIP contenant des fichiers JSON.
+- Déduplication des fichiers importés par empreinte SHA-256.
+- Fusion non destructive des chaînes, vidéos, catégories, favoris, historique, statuts, playlists, notes, transcriptions, traductions, résumés, sous-titres et autres outils vidéo.
+- Les données de chaque LeafLibrary restent isolées par identifiant de module ; le stockage SD reste sélectionnable via le fournisseur de documents Android.
+- Palette de l'interface harmonisée avec les couleurs LeafColour actuellement définies dans le projet.
+
+## Import groupé
+Depuis Accueil > Importer > Choisir plusieurs fichiers JSON / ZIP. Les fichiers déjà importés sont détectés et ignorés. Les archives ZIP sont parcourues à la recherche de fichiers JSON. L'import fusionne les données existantes ; il ne remplace pas les chaînes locales par des entrées importées portant la même URL.
+
+## Limites à connaître
+- Les modules tiers listés dans la barre sont des raccourcis/espaces d'intégration tant que leur APK ou leur écran spécialisé n'est pas connecté.
+- La lecture vidéo utilise le lecteur officiel YouTube intégré et nécessite Internet ; les vidéos dont l'intégration est interdite ne pourront pas être lues dans LeafPlayer.
+- L'import groupé prend en charge les sauvegardes JSON LeafYoutubeRecovery et les ZIP qui contiennent ces JSON ; il ne convertit pas automatiquement les formats JSON arbitraires d'autres applications.
