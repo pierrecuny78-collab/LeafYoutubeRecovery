@@ -1,4 +1,4 @@
-# LeafYoutubeRecovery 0.12.0
+# LeafYoutubeRecovery 0.12.2
 
 Application Android native de gestion de chaînes et de vidéos YouTube. Identité LeafColour : bleu nuit #0F1B2B et vert #22C55E.
 
@@ -143,3 +143,13 @@ Depuis Accueil > Importer > Choisir plusieurs fichiers JSON / ZIP. Les fichiers 
 
 ### 0.12.1
 Correction du gestionnaire de barre inférieure : aucun module Leaf n'est lancé lors de l'ouverture du panneau de personnalisation. La barre n'affiche que les modules cochés ; migration des installations existantes vers une sélection initiale minimale. Les applications installées sont détectées sans les démarrer.
+
+
+## Version 0.12.2 — Bibliothèque vidéo personnalisable
+- Catégories vidéo personnalisées : création, renommage et suppression depuis la bibliothèque globale.
+- Les catégories sont partagées entre les fiches de chaînes et la bibliothèque centrale.
+- Lorsqu'une catégorie est renommée, les vidéos déjà classées suivent automatiquement le nouveau nom.
+- Lorsqu'une catégorie est supprimée, ses vidéos reviennent dans « À classer » ; aucune vidéo n'est effacée.
+- Retrait individuel d'une vidéo de la bibliothèque, avec nettoyage de son classement, de ses favoris, de son historique, de son statut et de ses playlists.
+- Les catégories vidéo personnalisées sont incluses dans les sauvegardes JSON et fusionnées à l'import JSON/ZIP.
+- Les playlists, favoris, historique, statuts, notes, chapitres, liens, transcriptions, traductions, résumés, sous-titres et vocabulaire restent disponibles.
