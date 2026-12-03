@@ -24,7 +24,7 @@ class LeafTranscribeActivity:ComponentActivity(){
             MaterialTheme(colorScheme=darkColorScheme(primary=androidx.compose.ui.graphics.Color(0xFF22C55E),background=androidx.compose.ui.graphics.Color(0xFF0F1B2B),surface=androidx.compose.ui.graphics.Color(0xFF17283B))) {
                 var address by remember{mutableStateOf("https://www.youtube.com")}
                 var current by remember{mutableStateOf("https://www.youtube.com")}
-                var favorites by remember{mutableStateOf(prefs.getStringSet("transcribe_favorites",emptySet())?.toList()?.sorted()?:emptyList())}
+                var favorites by remember{mutableStateOf<List<String>>(prefs.getStringSet("transcribe_favorites",emptySet<String>())?.toList()?.sorted()?:emptyList())}
                 var browser by remember{mutableStateOf<WebView?>(null)}
                 Column(Modifier.fillMaxSize().padding(10.dp)) {
                     Row(horizontalArrangement=Arrangement.spacedBy(6.dp),modifier=Modifier.fillMaxWidth()) {
