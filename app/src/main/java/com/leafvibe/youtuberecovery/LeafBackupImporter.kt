@@ -13,7 +13,9 @@ data class LeafBackupImportResult(
     val filesSkipped:Int,
     val channelsAdded:Int,
     val videosMerged:Int,
-    val message:String
+    val message:String,
+    val channels:List<Channel>,
+    val categories:List<String>
 )
 
 /**
@@ -121,7 +123,8 @@ object LeafBackupImporter {
             .putStringSet("backup_import_sha256",seen)
             .apply()
         val message="$filesRead fichier(s) importé(s), $skipped ignoré(s), $channelsAdded nouvelle(s) chaîne(s)."
-        return LeafBackupImportResult(filesRead,skipped,channelsAdded,videosMerged,message)
+        val decoded=channelByKey.values.map { o -> Channel(o.optString("id"),o.optString("name"),o.optString("url"),o.optString("category","Non classées"),o.optString("notes"),o.optString("videos"),o.optString("playlists"),o.optBoolean("favorite"),o.optString("collection"),o.optString("description"),o.optString("videoFolders","{}"),o.optString("avatarUrl"),o.optString("socialLinks")) }
+        return LeafBackupImportResult(filesRead,skipped,channelsAdded,videosMerged,message,decoded,categorySet.toList())
     }
 
     private fun readArray(value:String?):JSONArray=runCatching{JSONArray(value?: "[]")}.getOrDefault(JSONArray())
