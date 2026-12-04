@@ -1,36 +1,57 @@
 package com.leafvibe.youtuberecovery
 
 import android.app.Activity
-import android.app.AlertDialog
+import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
+import android.webkit.CookieManager
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import android.widget.EditText
-import android.widget.LinearLayout.LayoutParams
 import org.json.JSONObject
 
+/**
+ * Full-screen LeafPlayer.
+ * The WebView always occupies the complete app window; YouTube's own fullscreen
+ * requests are handled through WebChromeClient custom-view callbacks.
+ */
 class LeafPlayerActivity : Activity() {
-    private val navy = Color.rgb(220, 203, 177)
-    private val panel = Color.rgb(240, 229, 213)
-    private val green = Color.rgb(32, 107, 77)
-    private val brown = Color.rgb(107, 73, 53)
-    private val gold = Color.rgb(197, 164, 109)
+    private val background = Color.rgb(10, 14, 18)
+    private val panel = Color.argb(220, 15, 27, 43)
+    private val green = Color.rgb(34, 197, 94)
+    private val cream = Color.rgb(220, 203, 177)
+
+    private lateinit var root: FrameLayout
+    private lateinit var player: WebView
+    private lateinit var topBar: LinearLayout
+    private lateinit var bottomPanel: LinearLayout
+    private lateinit var toolsRow: LinearLayout
+    private lateinit var toolsScroll: HorizontalScrollView
+    private lateinit var showControlsButton: Button
     private lateinit var tools: MutableSet<String>
-    private lateinit var toolRow: LinearLayout
     private var currentVideoId: String = ""
+    private var customView: View? = null
+    private var customViewCallback: WebChromeClient.CustomViewCallback? = null
+    private var previousOrientation: Int = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    private var controlsVisible = true
+
     private val toolDescriptions = linkedMapOf(
         "LeafTranscript" to "Coller ou rédiger une transcription, puis la retrouver pour cette vidéo.",
-        "LeafTranslate" to "Enregistrer la traduction ou les passages traduits de cette vidéo. Traduction automatique non intégrée.",
+        "LeafTranslate" to "Enregistrer la traduction ou les passages traduits. La traduction automatique n'est pas intégrée.",
         "LeafSummary" to "Rédiger et conserver un résumé personnel de cette vidéo.",
         "LeafSubtitles" to "Importer ou coller des sous-titres au format texte et les conserver par vidéo.",
         "LeafChapters" to "Conserver des repères temporels et retrouver les passages importants.",
@@ -44,163 +65,219 @@ class LeafPlayerActivity : Activity() {
         "LeafStats" to "Consulter les statistiques de ta bibliothèque.",
         "LeafPlayer" to "Lire la vidéo avec le lecteur YouTube intégré."
     )
-    private fun saveTools() {
-        getSharedPreferences("leaf_youtube_recovery", MODE_PRIVATE).edit()
-            .putStringSet("active_video_tools", tools.toSet()).apply()
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        applyImmersiveMode()
+
         val prefs = getSharedPreferences("leaf_youtube_recovery", MODE_PRIVATE)
-        tools = (prefs.getStringSet("active_video_tools", null) ?: prefs.getStringSet("home_tools", null) ?: setOf("LeafPlayer", "LeafTranscript", "LeafTranslate", "LeafSummary", "LeafNotes")).toMutableSet()
-        val url = intent.getStringExtra("video_url").orEmpty()
-        val id = extractVideoId(url)
-        currentVideoId = id ?: url
+        val defaults = setOf("LeafPlayer", "LeafTranscript", "LeafTranslate", "LeafSummary", "LeafNotes")
+        tools = (prefs.getStringSet("active_video_tools", null) ?: defaults).toMutableSet()
+
+        val rawUrl = intent.getStringExtra("video_url").orEmpty().trim()
+        val videoId = extractVideoId(rawUrl)
+        currentVideoId = videoId ?: rawUrl
         if (currentVideoId.isNotBlank()) {
             val history = (prefs.getStringSet("video_history", emptySet()) ?: emptySet()).toMutableSet()
             history.add(currentVideoId)
-            val historyTimes=runCatching { JSONObject(prefs.getString("video_history_timestamps","{}") ?: "{}") }.getOrDefault(JSONObject())
-            historyTimes.put(currentVideoId,System.currentTimeMillis())
-            prefs.edit().putStringSet("video_history", history).putString("video_history_timestamps",historyTimes.toString()).apply()
+            val historyTimes = runCatching {
+                JSONObject(prefs.getString("video_history_timestamps", "{}") ?: "{}")
+            }.getOrDefault(JSONObject())
+            historyTimes.put(currentVideoId, System.currentTimeMillis())
+            prefs.edit().putStringSet("video_history", history)
+                .putString("video_history_timestamps", historyTimes.toString()).apply()
         }
 
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(navy)
-        }
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(12, 8, 12, 8)
-            setBackgroundColor(navy)
-        }
-        header.addView(Button(this).apply { text = "← Retour"; setOnClickListener { finish() } })
-        header.addView(TextView(this).apply {
-            text = "   LEAFPLAYER"
-            textSize = 21f
-            setTextColor(green)
-            setPadding(8, 12, 0, 0)
-        })
-        root.addView(header)
-
-        val scroll = ScrollView(this)
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(14, 4, 14, 20)
-        }
-        val player = WebView(this).apply {
+        root = FrameLayout(this).apply { setBackgroundColor(background) }
+        player = WebView(this).apply {
             setBackgroundColor(Color.BLACK)
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.mediaPlaybackRequiresUserGesture = true
-            webChromeClient = WebChromeClient()
-            webViewClient = WebViewClient()
+            settings.loadsImagesAutomatically = true
+            settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            CookieManager.getInstance().setAcceptCookie(true)
+            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                    val uri = request?.url ?: return false
+                    val host = uri.host.orEmpty().lowercase()
+                    return !(host == "youtube.com" || host.endsWith(".youtube.com") ||
+                        host == "youtu.be" || host == "youtube-nocookie.com" ||
+                        host.endsWith(".youtube-nocookie.com") || host == "googlevideo.com" ||
+                        host.endsWith(".googlevideo.com") || host == "ytimg.com" ||
+                        host.endsWith(".ytimg.com"))
+                }
+
+                override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
+                    super.onReceivedError(view, request, error)
+                    if (request?.isForMainFrame == true) {
+                        Toast.makeText(this@LeafPlayerActivity, "Impossible de charger le lecteur. Vérifie ta connexion.", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+            webChromeClient = object : WebChromeClient() {
+                override fun onShowCustomView(view: View, callback: CustomViewCallback) {
+                    if (customView != null) {
+                        callback.onCustomViewHidden()
+                        return
+                    }
+                    customView = view
+                    customViewCallback = callback
+                    previousOrientation = requestedOrientation
+                    requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                    setControlsVisible(false)
+                    root.addView(view, FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                    ))
+                    applyImmersiveMode()
+                }
+
+                override fun onHideCustomView() {
+                    leaveYouTubeFullscreen()
+                }
+            }
         }
-        content.addView(player, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(230)))
-        if (id != null) {
+        root.addView(player, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        ))
+
+        buildOverlay(prefs)
+        setContentView(root)
+
+        if (videoId != null) {
             val html = """
-                <!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head>
-                <body style="margin:0;background:#000"><iframe width="100%" height="100%"
-                style="position:absolute;inset:0;border:0"
-                src="https://www.youtube.com/embed/$id?playsinline=1&rel=0"
-                title="YouTube video player" frameborder="0"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></body></html>
+                <!doctype html>
+                <html><head>
+                <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+                <style>
+                  html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#000}
+                  iframe{position:fixed;inset:0;width:100%;height:100%;border:0}
+                </style></head>
+                <body>
+                  <iframe src="https://www.youtube.com/embed/$videoId?playsinline=1&rel=0&enablejsapi=1"
+                    title="YouTube video player"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+                </body></html>
             """.trimIndent()
             player.loadDataWithBaseURL("https://www.youtube.com", html, "text/html", "UTF-8", null)
         } else {
-            content.addView(TextView(this).apply {
-                text = "Lien vidéo non reconnu. Ajoute une URL YouTube valide (youtube.com/watch?v=… ou youtu.be/…)."
-                setTextColor(brown)
-            })
+            showInvalidLinkMessage(rawUrl)
         }
+        refreshTools()
+        intent.getStringExtra("open_tool")?.let { requested ->
+            if (requested in toolDescriptions.keys) showTool(requested)
+        }
+    }
 
-        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        actions.addView(Button(this).apply {
-            text = if ((prefs.getStringSet("video_favorites", emptySet()) ?: emptySet()).contains(currentVideoId)) "★ Favori" else "☆ Favori"
-            setOnClickListener {
-                val set = (prefs.getStringSet("video_favorites", emptySet()) ?: emptySet()).toMutableSet()
-                if (!set.add(currentVideoId)) set.remove(currentVideoId)
-                prefs.edit().putStringSet("video_favorites", set).apply()
-                text = if (set.contains(currentVideoId)) "★ Favori" else "☆ Favori"
-            }
-        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        actions.addView(Button(this).apply {
-            text = "＋ File"
-            setOnClickListener {
-                val queue = (prefs.getStringSet("video_queue", emptySet()) ?: emptySet()).toMutableSet()
-                queue.add(currentVideoId)
-                prefs.edit().putStringSet("video_queue", queue).apply()
-                Toast.makeText(this@LeafPlayerActivity, "Vidéo ajoutée à la file LeafQueue", Toast.LENGTH_SHORT).show()
-            }
-        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        actions.addView(Button(this).apply {
-            text = "✓ Vue"
-            setOnClickListener {
-                val statuses = runCatching { JSONObject(prefs.getString("video_watch_statuses", "{}") ?: "{}") }.getOrDefault(JSONObject())
-                statuses.put(currentVideoId, "watched")
-                prefs.edit().putString("video_watch_statuses", statuses.toString()).apply()
-                Toast.makeText(this@LeafPlayerActivity, "Vidéo marquée comme regardée", Toast.LENGTH_SHORT).show()
-            }
-        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        content.addView(actions)
-        content.addView(TextView(this).apply {
-            text = "MES APPLICATIONS VIDÉO"
-            textSize = 17f
-            setTextColor(green)
-            setPadding(0, 18, 0, 8)
-        })
-        content.addView(TextView(this).apply {
-            text = "Appuie sur un outil pour ouvrir sa fiche. Tu peux personnaliser cette barre."
-            textSize = 12f
-            setTextColor(brown)
-        })
-        val toolScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
-        toolRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 8, 0, 8) }
-        toolScroll.addView(toolRow)
-        content.addView(toolScroll)
-        val manageRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        manageRow.addView(Button(this).apply {
-            text = "+ Ajouter une application"
-            setOnClickListener { showAddToolDialog() }
-        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        manageRow.addView(Button(this).apply {
-            text = "− Retirer"
-            setOnClickListener { showRemoveToolDialog() }
-        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        content.addView(manageRow)
-        content.addView(TextView(this).apply {
-            text = "INFORMATIONS"
+    private fun buildOverlay(prefs: android.content.SharedPreferences) {
+        topBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(8), dp(6), dp(8), dp(6))
+            setBackgroundColor(panel)
+        }
+        topBar.addView(makeButton("←") { finish() })
+        topBar.addView(TextView(this).apply {
+            text = "LEAFPLAYER"
             textSize = 16f
             setTextColor(green)
-            setPadding(0, 20, 0, 6)
+            setPadding(dp(8), 0, 0, 0)
+        }, LinearLayout.LayoutParams(0, dp(44), 1f))
+        topBar.addView(makeButton("Masquer") { setControlsVisible(false) })
+        root.addView(topBar, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP
+        ))
+
+        bottomPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), dp(6), dp(8), dp(8))
+            setBackgroundColor(panel)
+        }
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        actions.addView(makeButton(if ((prefs.getStringSet("video_favorites", emptySet()) ?: emptySet()).contains(currentVideoId)) "★ Favori" else "☆ Favori") {
+            val set = (prefs.getStringSet("video_favorites", emptySet()) ?: emptySet()).toMutableSet()
+            if (!set.add(currentVideoId)) set.remove(currentVideoId)
+            prefs.edit().putStringSet("video_favorites", set).apply()
+            Toast.makeText(this, if (currentVideoId in set) "Ajouté aux favoris" else "Retiré des favoris", Toast.LENGTH_SHORT).show()
+        }, 1f)
+        actions.addView(makeButton("＋ File") {
+            val queue = (prefs.getStringSet("video_queue", emptySet()) ?: emptySet()).toMutableSet()
+            queue.add(currentVideoId)
+            prefs.edit().putStringSet("video_queue", queue).apply()
+            Toast.makeText(this, "Vidéo ajoutée à LeafQueue", Toast.LENGTH_SHORT).show()
+        }, 1f)
+        actions.addView(makeButton("✓ Vue") {
+            val statuses = runCatching { JSONObject(prefs.getString("video_watch_statuses", "{}") ?: "{}") }.getOrDefault(JSONObject())
+            statuses.put(currentVideoId, "Terminé")
+            prefs.edit().putString("video_watch_statuses", statuses.toString()).apply()
+            Toast.makeText(this, "Vidéo marquée comme terminée", Toast.LENGTH_SHORT).show()
+        }, 1f)
+        actions.addView(makeButton("Outils") {
+            toolsScroll.visibility = if (toolsScroll.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        }, 1f)
+        bottomPanel.addView(actions)
+
+        toolsScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            visibility = View.GONE
+        }
+        toolsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(6), 0, 0) }
+        toolsScroll.addView(toolsRow)
+        bottomPanel.addView(toolsScroll)
+        bottomPanel.addView(TextView(this).apply {
+            text = "Lecture intégrée YouTube · connexion Internet requise"
+            textSize = 11f
+            setTextColor(cream)
+            setPadding(dp(4), dp(4), dp(4), 0)
         })
-        content.addView(TextView(this).apply {
-            text = "Les notes, chapitres, liens, transcriptions, traductions, résumés, sous-titres et vocabulaire sont enregistrés localement pour cette vidéo. Les textes doivent être fournis ou rédigés par toi : aucune génération automatique ni transcription YouTube n’est prétendue."
-            setTextColor(Color.LTGRAY)
-            textSize = 13f
-        })
-        scroll.addView(content)
-        root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        setContentView(root)
-        refreshTools()
-        intent.getStringExtra("open_tool")?.let { requestedTool ->
-            if (requestedTool in toolDescriptions.keys) showTool(requestedTool)
+        root.addView(bottomPanel, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM
+        ))
+
+        showControlsButton = makeButton("☰") { setControlsVisible(true) }
+        showControlsButton.visibility = View.GONE
+        root.addView(showControlsButton, FrameLayout.LayoutParams(
+            dp(52), dp(48), Gravity.TOP or Gravity.END
+        ).apply { setMargins(0, dp(8), dp(8), 0) })
+    }
+
+    private fun makeButton(label: String, weight: Float = 0f, action: () -> Unit): Button {
+        return Button(this).apply {
+            text = label
+            textSize = 12f
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.rgb(32, 107, 77))
+            setOnClickListener { action() }
+            if (weight > 0f) layoutParams = LinearLayout.LayoutParams(0, dp(44), weight)
         }
     }
 
     private fun refreshTools() {
-        toolRow.removeAllViews()
-        if (tools.isEmpty()) {
-            toolRow.addView(TextView(this).apply { text = "Aucun outil ajouté"; setTextColor(Color.WHITE); setPadding(8, 12, 8, 12) })
+        toolsRow.removeAllViews()
+        val visible = tools.filter { it in toolDescriptions.keys }.sortedBy { toolDescriptions.keys.indexOf(it) }
+        if (visible.isEmpty()) {
+            toolsRow.addView(TextView(this).apply { text = "Aucun outil sélectionné"; setTextColor(Color.WHITE); setPadding(dp(8), dp(12), dp(8), dp(12)) })
         }
-        tools.forEach { name ->
-            toolRow.addView(Button(this).apply {
-                text = name.removePrefix("Leaf")
-                setTextColor(Color.WHITE)
-                setBackgroundColor(green)
-                setOnClickListener { showTool(name) }
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(46)).apply { setMargins(4, 0, 4, 0) })
+        visible.forEach { name ->
+            toolsRow.addView(makeButton(name.removePrefix("Leaf")) { showTool(name) },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44)).apply {
+                    setMargins(dp(4), 0, dp(4), 0)
+                })
         }
+    }
+
+    private fun saveTools() {
+        getSharedPreferences("leaf_youtube_recovery", MODE_PRIVATE).edit()
+            .putStringSet("active_video_tools", tools.toSet()).apply()
     }
 
     private fun showTool(name: String) {
@@ -215,7 +292,7 @@ class LeafPlayerActivity : Activity() {
             "LeafVocabulary" to ("vocabulary" to "Vocabulaire de cette vidéo")
         )
         savedTools[name]?.let { (kind, title) -> showSavedTextTool(kind, title); return }
-        AlertDialog.Builder(this).setTitle(name)
+        android.app.AlertDialog.Builder(this).setTitle(name)
             .setMessage(toolDescriptions[name] ?: "Outil Leaf")
             .setPositiveButton("Compris", null).show()
     }
@@ -223,11 +300,11 @@ class LeafPlayerActivity : Activity() {
     private fun showSavedTextTool(kind: String, title: String) {
         val prefs = getSharedPreferences("leaf_youtube_recovery", MODE_PRIVATE)
         val key = "${kind}_${currentVideoId}"
-        val input = EditText(this).apply {
+        val input = android.widget.EditText(this).apply {
             minLines = 5
             setText(prefs.getString(key, ""))
-            hint = when(kind) {
-                "chapters" -> "00:00 Introduction\\n02:35 Sujet suivant"
+            hint = when (kind) {
+                "chapters" -> "00:00 Introduction\n02:35 Sujet suivant"
                 "links" -> "https://…"
                 "transcript" -> "Colle ici la transcription disponible…"
                 "translation" -> "Colle ou rédige ici ta traduction…"
@@ -237,30 +314,75 @@ class LeafPlayerActivity : Activity() {
                 else -> "Mes notes sur cette vidéo…"
             }
         }
-        AlertDialog.Builder(this).setTitle(title).setView(input)
+        android.app.AlertDialog.Builder(this).setTitle(title).setView(input)
             .setPositiveButton("Enregistrer") { _, _ -> prefs.edit().putString(key, input.text.toString()).apply() }
             .setNegativeButton("Annuler", null).show()
     }
 
-    private fun showAddToolDialog() {
-        val available = toolDescriptions.keys.filterNot { it in tools }
-        if (available.isEmpty()) {
-            Toast.makeText(this, "Tous les outils sont déjà ajoutés", Toast.LENGTH_SHORT).show()
-            return
-        }
-        AlertDialog.Builder(this).setTitle("Ajouter une application")
-            .setItems(available.toTypedArray()) { _, which ->
-                tools.add(available[which]); saveTools(); refreshTools()
-            }.show()
+    private fun setControlsVisible(visible: Boolean) {
+        controlsVisible = visible
+        topBar.visibility = if (visible) View.VISIBLE else View.GONE
+        bottomPanel.visibility = if (visible) View.VISIBLE else View.GONE
+        showControlsButton.visibility = if (visible) View.GONE else View.VISIBLE
     }
 
-    private fun showRemoveToolDialog() {
-        val current = tools.toList()
-        if (current.isEmpty()) return
-        AlertDialog.Builder(this).setTitle("Retirer une application")
-            .setItems(current.toTypedArray()) { _, which ->
-                tools.remove(current[which]); saveTools(); refreshTools()
-            }.show()
+    private fun leaveYouTubeFullscreen() {
+        val view = customView ?: return
+        (view.parent as? ViewGroup)?.removeView(view)
+        customView = null
+        customViewCallback?.onCustomViewHidden()
+        customViewCallback = null
+        requestedOrientation = previousOrientation
+        setControlsVisible(true)
+        applyImmersiveMode()
+    }
+
+    private fun showInvalidLinkMessage(rawUrl: String) {
+        val message = TextView(this).apply {
+            text = "Lien vidéo non reconnu.\n\nAjoute une URL YouTube valide (youtube.com/watch?v=… ou youtu.be/…).\n\n$rawUrl"
+            textSize = 16f
+            setTextColor(cream)
+            gravity = Gravity.CENTER
+            setPadding(dp(24), dp(24), dp(24), dp(24))
+        }
+        root.addView(message, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        ))
+    }
+
+    private fun applyImmersiveMode() {
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = (
+            View.SYSTEM_UI_FLAG_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+            )
+        window.statusBarColor = Color.BLACK
+        window.navigationBarColor = Color.BLACK
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) applyImmersiveMode()
+    }
+
+    @Deprecated("Deprecated in Android")
+    override fun onBackPressed() {
+        if (customView != null) leaveYouTubeFullscreen() else super.onBackPressed()
+    }
+
+    override fun onDestroy() {
+        if (customView != null) leaveYouTubeFullscreen()
+        player.stopLoading()
+        player.loadUrl("about:blank")
+        player.webChromeClient = null
+        player.webViewClient = WebViewClient()
+        player.destroy()
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        super.onDestroy()
     }
 
     private fun extractVideoId(raw: String): String? {
