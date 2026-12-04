@@ -1005,15 +1005,18 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
                     if(folder!="À classer") TextButton(onClick={deleteFolderName=folder;manageFoldersDialog=false}) { Text("Supprimer",color=MaterialTheme.colorScheme.error) }
                 }
             }
-            OutlinedTextField(value=newFolderName,onValueChange={newFolderName=it},singleLine=true,label={Text("Nouvelle catégorie")},modifier=Modifier.fillMaxWidth())
+            Text("Catégories imbriquées sans limite : saisis le chemin avec /, par exemple Jeux/RPG/Guides.",color=Color.LightGray,style=MaterialTheme.typography.bodySmall)
+            OutlinedTextField(value=newFolderName,onValueChange={newFolderName=it},singleLine=true,label={Text("Chemin de catégorie (ex. Jeux/RPG/Guides)")},modifier=Modifier.fillMaxWidth())
             Button(onClick={
-                val name=newFolderName.trim()
-                if(name.isNotBlank() && name !in folders) {
-                    folders=folders+name
+                val name=newFolderName.trim().trim('/')
+                if(name.isNotBlank() && name !in folders && name.split("/").all{it.isNotBlank()}) {
+                    val parts=name.split("/")
+                    val paths=parts.indices.map { parts.take(it+1).joinToString("/") }
+                    folders=(folders+paths).distinct()
                     videoPrefs.edit().putString("video_categories",JSONArray(folders).toString()).apply()
                     newFolderName=""
                 }
-            },enabled=newFolderName.trim().isNotBlank() && newFolderName.trim() !in folders,modifier=Modifier.fillMaxWidth()) { Text("Créer la catégorie") }
+            },enabled=newFolderName.trim().isNotBlank() && newFolderName.trim().trim('/') !in folders,modifier=Modifier.fillMaxWidth()) { Text("Créer la catégorie / sous-catégories") }
         }},
         confirmButton={TextButton(onClick={manageFoldersDialog=false}) { Text("Terminé") }}
     )
