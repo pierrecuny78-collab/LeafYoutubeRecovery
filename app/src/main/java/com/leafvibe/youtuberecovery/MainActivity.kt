@@ -484,21 +484,26 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
         val arr = globalPlaylists.optJSONArray(name) ?: JSONArray()
         return (0 until arr.length()).mapNotNull { arr.optString(it).takeIf { value -> value.isNotBlank() } }.toSet()
     }
-    val channelVideos = channels.flatMap { channel ->
+    val rawChannelVideos = channels.flatMap { channel ->
         val saved = runCatching { JSONObject(channel.videoFolders) }.getOrDefault(JSONObject())
-        channel.videos.lines().map { it.trim() }.filter { it.isNotBlank() }.distinct().map { url ->
+        channel.videos.lines().map { it.trim() }.filter { it.isNotBlank() }.map { url ->
             LibraryVideo(channel.id,channel.name,channel.category,url,saved.optString(url,"À classer"))
         }
     }
-    // LeafPlayer history is also a first-class library source: watched videos no longer disappear
-    // merely because they were launched from a direct link rather than a channel sheet.
+    // Deduplicate globally by YouTube video ID, not by URL spelling or channel.
+    val channelVideos = rawChannelVideos.groupBy { video ->
+        extractYouTubeVideoId(video.url)?.let { "yt:$it" } ?: "url:${video.url.trim().trimEnd('/')}"
+    }.values.map { copies -> copies.firstOrNull { it.folder != "À classer" } ?: copies.first() }
+    // LeafPlayer history must not add a second copy of a video already in a channel.
     val knownVideoIds = channelVideos.mapNotNull { extractYouTubeVideoId(it.url) }.toSet()
     val standaloneFolders = runCatching { JSONObject(videoPrefs.getString("video_library_folders","{}") ?: "{}") }.getOrDefault(JSONObject())
     val historyVideos = historyVideoIds.filterNot { it in knownVideoIds }.map { id ->
         val url = "https://www.youtube.com/watch?v=$id"
         LibraryVideo("", "Historique LeafPlayer", "Historique", url, standaloneFolders.optString(id,"À classer"))
     }
-    val allVideos = channelVideos + historyVideos
+    val allVideos = (channelVideos + historyVideos).distinctBy { video ->
+        extractYouTubeVideoId(video.url)?.let { "yt:$it" } ?: "url:${video.url.trim().trimEnd('/')}"
+    }
     val filteredVideos = allVideos.filter { video ->
         val id = extractYouTubeVideoId(video.url) ?: video.url
         (folderFilter=="Toutes" || video.folder==folderFilter) &&
@@ -559,6 +564,11 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
                 FilterChip(selected=quickFilter==mode,onClick={quickFilter=mode},label={Text(when(mode){"Favoris"->"★ Favoris (${favoriteVideoIds.size})";"Historique"->"Récemment ouvertes (${historyVideoIds.size})";"File"->"File (${videoQueueIds.size})";"À reprendre"->"À reprendre (${allVideos.count{watchStatuses.optString(extractYouTubeVideoId(it.url) ?: it.url,"À regarder")=="En cours"}})";"À voir"->"À voir (${allVideos.count{watchStatuses.optString(extractYouTubeVideoId(it.url) ?: it.url,"À regarder")=="À regarder"}})";else->"Toutes (${allVideos.size})"})})
             }
         }
+        Text("Catégories de vidéos",color=Green,fontWeight=FontWeight.SemiBold)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+            FilterChip(selected=folderFilter=="Toutes",onClick={folderFilter="Toutes"},label={Text("Toutes (${allVideos.size})")})
+            folders.forEach { folder -> FilterChip(selected=folderFilter==folder,onClick={folderFilter=folder},label={Text("$folder (${allVideos.count{it.folder==folder}})")}) }
+        }
         if(showAdvancedFilters) {
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
             listOf("Tous les statuts","À regarder","En cours","Terminé").forEach { status ->
@@ -568,10 +578,6 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
             FilterChip(selected=playlistFilter=="Toutes",onClick={playlistFilter="Toutes"},label={Text("Toutes les playlists")})
             playlistNames.forEach { name -> FilterChip(selected=playlistFilter==name,onClick={playlistFilter=name},label={Text("$name (${playlistUrls(name).size})")}) }
-        }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-            FilterChip(selected=folderFilter=="Toutes",onClick={folderFilter="Toutes"},label={Text("Toutes (${allVideos.size})")})
-            folders.forEach { folder -> FilterChip(selected=folderFilter==folder,onClick={folderFilter=folder},label={Text("$folder (${allVideos.count{it.folder==folder}})")}) }
         }
         }
         Text("${shown.size} résultat(s)",color=Green)
