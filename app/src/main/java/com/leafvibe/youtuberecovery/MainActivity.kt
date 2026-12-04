@@ -107,7 +107,7 @@ class MainActivity:ComponentActivity(){
  "LeafPlaylist"->{Text("Gestion des playlists multi-chaînes : crée des listes, ajoute des vidéos et filtre la bibliothèque.");OutlinedButton(onClick={toolDialog=false;openLibrary(null)},modifier=Modifier.fillMaxWidth()){Text("Ouvrir le gestionnaire de playlists")}}
  "LeafExport"->{Text("La sauvegarde inclut les chaînes, catégories, vidéos, playlists globales, favoris, historique, statuts et outils texte.");Text("Utilise le bouton Exporter sur l'écran principal pour partager le fichier JSON.")}
  "LeafSound","LeafColour","LeafBridge","LeafTracker","LeafWallpaper","LeafNotes","LeafActu"->{Text("Application Leaf autonome. Si elle est installée, utilise le bouton pour la lancer. Les applications disponibles sont détectées par Android.");OutlinedButton(onClick={if(!launchLeafApp(context,selectedTool)) android.widget.Toast.makeText(context,"Application non installée",android.widget.Toast.LENGTH_LONG).show()},modifier=Modifier.fillMaxWidth()){Text("Ouvrir "+selectedTool)};val repoUrl=mapOf("LeafBridge" to "https://github.com/pierrecuny78-collab/LeafBridge","LeafNotes" to "https://github.com/pierrecuny78-collab/LeafNotes","LeafSound" to "https://github.com/pierrecuny78-collab/LeafSound","LeafTracker" to "https://github.com/pierrecuny78-collab/LeafTracker","LeafActu" to "https://github.com/pierrecuny78-collab/LeafActu")[selectedTool];if(repoUrl!=null)TextButton(onClick={context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(repoUrl)))}){Text("Voir le dépôt GitHub")}}
- else->{if(selectedTool=="LeafTranscript")OutlinedButton(onClick={context.startActivity(Intent(context,LeafTranscribeActivity::class.java))},modifier=Modifier.fillMaxWidth()){Text("Ouvrir LeafTranscribe · navigateur et favoris")};Text(when(selectedTool){"LeafPlayer"->"Lecteur vidéo YouTube intégré.";"LeafTranscript"->"Éditeur de transcription par vidéo.";"LeafTranslate"->"Éditeur de traduction par vidéo.";"LeafSummary"->"Éditeur de résumé par vidéo.";"LeafSubtitles"->"Éditeur de sous-titres par vidéo.";"LeafChapters"->"Repères temporels par vidéo.";"LeafLinks"->"Liens enregistrés par vidéo.";"LeafVocabulary"->"Vocabulaire enregistré par vidéo.";"LeafNotes"->"Notes personnelles par vidéo.";else->"Outil Leaf"});Text("Sélectionne une vidéo pour ouvrir directement cet outil. Le contenu est sauvegardé localement sur cet appareil.");OutlinedButton(onClick={toolDialog=false;openLibrary(selectedTool)},modifier=Modifier.fillMaxWidth()){Text("Choisir une vidéo et ouvrir l'outil")}}
+ else->{if(selectedTool=="LeafTranscript")OutlinedButton(onClick={context.startActivity(Intent(context,LeafTranscribeActivity::class.java))},modifier=Modifier.fillMaxWidth()){Text("Ouvrir LeafTranscribe")};Text(when(selectedTool){"LeafPlayer"->"Lecteur vidéo YouTube intégré.";"LeafTranscript"->"Éditeur de transcription par vidéo.";"LeafTranslate"->"Éditeur de traduction par vidéo.";"LeafSummary"->"Éditeur de résumé par vidéo.";"LeafSubtitles"->"Éditeur de sous-titres par vidéo.";"LeafChapters"->"Repères temporels par vidéo.";"LeafLinks"->"Liens enregistrés par vidéo.";"LeafVocabulary"->"Vocabulaire enregistré par vidéo.";"LeafNotes"->"Notes personnelles par vidéo.";else->"Outil Leaf"});Text("Sélectionne une vidéo pour ouvrir directement cet outil. Le contenu est sauvegardé localement sur cet appareil.");OutlinedButton(onClick={toolDialog=false;openLibrary(selectedTool)},modifier=Modifier.fillMaxWidth()){Text("Choisir une vidéo et ouvrir l'outil")}}
 }}},confirmButton={TextButton(onClick={toolDialog=false}){Text("Fermer")}})
  if(backupDialog) AlertDialog(
   onDismissRequest={backupDialog=false},
@@ -298,6 +298,7 @@ private fun Detail(
                 val videoIndex = videoList.indexOf(videoUrl) + 1
                 val videoId = extractYouTubeVideoId(videoUrl)
                 var menuExpanded by remember(videoUrl) { mutableStateOf(false) }
+                var toolsExpanded by remember(videoUrl) { mutableStateOf(false) }
 
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -348,18 +349,25 @@ private fun Detail(
                                 )
                             }
                         }
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            TextButton(onClick = { playTool(context, videoUrl, "LeafNotes") }) { Text("Notes") }
-                            TextButton(onClick = { playTool(context, videoUrl, "LeafChapters") }) { Text("Chapitres") }
-                            TextButton(onClick = { playTool(context, videoUrl, "LeafLinks") }) { Text("Liens") }
-                            TextButton(onClick = { playTool(context, videoUrl, "LeafTranscript") }) { Text("Transcription") }
-                            TextButton(onClick = { playTool(context, videoUrl, "LeafTranslate") }) { Text("Traduire") }
-                            TextButton(onClick = { playTool(context, videoUrl, "LeafSummary") }) { Text("Résumé") }
-                            TextButton(onClick = { playTool(context, videoUrl, "LeafSubtitles") }) { Text("Sous-titres") }
-                            TextButton(onClick = { playTool(context, videoUrl, "LeafVocabulary") }) { Text("Vocabulaire") }
+                        Box {
+                            OutlinedButton(onClick = { toolsExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text("Outils de cette vidéo") }
+                            DropdownMenu(expanded = toolsExpanded, onDismissRequest = { toolsExpanded = false }) {
+                                listOf(
+                                    "LeafTranscript" to "Transcrire",
+                                    "LeafTranslate" to "Traduire",
+                                    "LeafSummary" to "Résumé",
+                                    "LeafSubtitles" to "Sous-titres",
+                                    "LeafNotes" to "Notes",
+                                    "LeafChapters" to "Chapitres",
+                                    "LeafLinks" to "Liens",
+                                    "LeafVocabulary" to "Vocabulaire"
+                                ).forEach { (tool, label) ->
+                                    DropdownMenuItem(text = { Text(label) }, onClick = {
+                                        toolsExpanded = false
+                                        playTool(context, videoUrl, tool)
+                                    })
+                                }
+                            }
                         }
                     }
                 }
@@ -1072,7 +1080,11 @@ private fun launchLeafApp(context: Context, module: String): Boolean {
 }
 
 private fun playTool(context: android.content.Context, url: String, tool: String) {
-    context.startActivity(Intent(context, LeafPlayerActivity::class.java)
-        .putExtra("video_url", url)
-        .putExtra("open_tool", tool))
+    if (tool == "LeafTranscript") {
+        context.startActivity(Intent(context, LeafTranscribeActivity::class.java).putExtra("video_url", url))
+    } else {
+        context.startActivity(Intent(context, LeafPlayerActivity::class.java)
+            .putExtra("video_url", url)
+            .putExtra("open_tool", tool))
+    }
 }
