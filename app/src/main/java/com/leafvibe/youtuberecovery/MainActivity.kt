@@ -420,6 +420,21 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
     var deleteFolderName by remember { mutableStateOf<String?>(null) }
     var removeVideoTarget by remember { mutableStateOf<LibraryVideo?>(null) }
     var newPlaylistName by remember { mutableStateOf("") }
+    var importPlaylistDialog by remember { mutableStateOf(false) }
+    var importPlaylistName by remember { mutableStateOf("") }
+    var importPlaylistText by remember { mutableStateOf("") }
+    var importTargetChannelId by remember { mutableStateOf(channels.firstOrNull()?.id.orEmpty()) }
+    var importPlaylistResult by remember { mutableStateOf("") }
+    var exportPlaylistText by remember { mutableStateOf("") }
+    val exportPlaylistLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if(uri!=null) runCatching {
+            context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(exportPlaylistText) } ?: error("Impossible d'écrire le fichier.")
+        }.onSuccess {
+            android.widget.Toast.makeText(context,"Playlist exportée.",android.widget.Toast.LENGTH_LONG).show()
+        }.onFailure {
+            android.widget.Toast.makeText(context,"Export impossible : "+(it.message ?: "erreur"),android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
     var playlistFilter by remember { mutableStateOf("Toutes") }
     var managePlaylistsDialog by remember { mutableStateOf(false) }
     var renamePlaylistName by remember { mutableStateOf<String?>(null) }
@@ -469,6 +484,13 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
             OutlinedButton(onClick={manageFoldersDialog=true}) { Text("Catégories") }
             OutlinedButton(onClick={queueDialog=true}) { Text("File · ${videoQueueOrder.size}") }
         }
+        OutlinedButton(onClick={
+            importPlaylistDialog=true
+            importPlaylistName=""
+            importPlaylistText=""
+            importPlaylistResult=""
+            importTargetChannelId=channels.firstOrNull()?.id.orEmpty()
+        },modifier=Modifier.fillMaxWidth(),enabled=channels.isNotEmpty()) { Text("Importer une liste de vidéos dans une playlist") }
         Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(6.dp)) {
             OutlinedButton(onClick={showAdvancedFilters=!showAdvancedFilters},modifier=Modifier.weight(1f)){Text(if(showAdvancedFilters) "Masquer les filtres" else "Filtres avancés")}
             Box {
@@ -705,6 +727,62 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
         }
         newPlaylistName=""; createPlaylistDialog=false
     }) { Text("Créer") }}, dismissButton={TextButton(onClick={createPlaylistDialog=false}) { Text("Annuler") }})
+    if (importPlaylistDialog) AlertDialog(
+        onDismissRequest={importPlaylistDialog=false},
+        title={Text("Importer une liste de vidéos")},
+        text={Column(Modifier.heightIn(max=480.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            Text("Colle les liens YouTube copiés depuis une playlist ou une liste personnelle. Un lien par ligne. Cette fonction importe les liens fournis ; elle ne récupère pas automatiquement le contenu privé ou distant d'une playlist YouTube.")
+            OutlinedTextField(value=importPlaylistName,onValueChange={importPlaylistName=it},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Nom de la playlist")})
+            var targetMenuExpanded by remember { mutableStateOf(false) }
+            Box {
+                OutlinedButton(onClick={targetMenuExpanded=true},modifier=Modifier.fillMaxWidth()) {
+                    Text("Chaîne de destination : "+(channels.firstOrNull{it.id==importTargetChannelId}?.name ?: "Choisir"))
+                }
+                DropdownMenu(expanded=targetMenuExpanded,onDismissRequest={targetMenuExpanded=false}) {
+                    channels.forEach { channel ->
+                        DropdownMenuItem(text={Text(channel.name)},onClick={importTargetChannelId=channel.id;targetMenuExpanded=false})
+                    }
+                }
+            }
+            OutlinedTextField(value=importPlaylistText,onValueChange={importPlaylistText=it},modifier=Modifier.fillMaxWidth(),minLines=6,maxLines=12,label={Text("Liens YouTube (un par ligne)")})
+            if(importPlaylistResult.isNotBlank()) Text(importPlaylistResult,color=Green)
+        }},
+        confirmButton={TextButton(onClick={
+            val name=importPlaylistName.trim()
+            val target=channels.firstOrNull{it.id==importTargetChannelId}
+            if(name.isBlank()) importPlaylistResult="Donne un nom à cette playlist."
+            else if(target==null) importPlaylistResult="Choisis une chaîne de destination."
+            else if(globalPlaylists.has(name)) importPlaylistResult="Une playlist porte déjà ce nom."
+            else {
+                val known=allVideos.mapNotNull{video->extractYouTubeVideoId(video.url)?.let{id->id to video.url}}.toMap()
+                val seen=mutableSetOf<String>()
+                val urls=mutableListOf<String>()
+                var invalid=0
+                var duplicates=0
+                importPlaylistText.lines().map{it.trim()}.filter{it.isNotBlank()}.forEach { raw ->
+                    val id=extractYouTubeVideoId(raw)
+                    if(id==null) invalid++
+                    else if(!seen.add(id)) duplicates++
+                    else urls.add(known[id] ?: "https://www.youtube.com/watch?v=$id")
+                }
+                if(urls.isEmpty()) importPlaylistResult="Aucun lien YouTube valide. Vérifie les liens collés."
+                else {
+                    val knownIds=known.keys
+                    val newUrls=urls.filter{url->(extractYouTubeVideoId(url) ?: url) !in knownIds}
+                    val updatedChannels=channels.map{channel->
+                        if(channel.id==target.id) channel.copy(videos=(channel.videos.lines().map{it.trim()}.filter{it.isNotBlank()}+newUrls).distinct().joinToString("\n")) else channel
+                    }
+                    saveChannels(updatedChannels)
+                    val updatedPlaylists=JSONObject(globalPlaylists.toString()).put(name,JSONArray(urls))
+                    savePlaylists(updatedPlaylists)
+                    playlistFilter=name
+                    importPlaylistResult="Playlist créée · ${urls.size} vidéo(s) · ${newUrls.size} ajoutée(s) à la bibliothèque · $duplicates doublon(s) ignoré(s) · $invalid lien(s) invalide(s)."
+                    importPlaylistText=""
+                }
+            }
+        }) { Text("Importer") }},
+        dismissButton={TextButton(onClick={importPlaylistDialog=false}) { Text("Fermer") }}
+    )
     if (managePlaylistsDialog) AlertDialog(
         onDismissRequest={managePlaylistsDialog=false},
         title={Text("Gérer les playlists")},
@@ -716,6 +794,10 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
                         Text(name,fontWeight=FontWeight.SemiBold)
                         Text("${playlistUrls(name).size} vidéo(s)",color=Color.LightGray,style=MaterialTheme.typography.labelSmall)
                     }
+                    TextButton(onClick={
+                        exportPlaylistText=playlistUrls(name).joinToString("\n")
+                        exportPlaylistLauncher.launch(name.replace(Regex("[^A-Za-z0-9._-]"),"_")+".txt")
+                    }) { Text("Exporter") }
                     TextButton(onClick={renamedPlaylistText=name;renamePlaylistName=name;managePlaylistsDialog=false}) { Text("Renommer") }
                     TextButton(onClick={deletePlaylistName=name;managePlaylistsDialog=false}) { Text("Supprimer",color=MaterialTheme.colorScheme.error) }
                 }
