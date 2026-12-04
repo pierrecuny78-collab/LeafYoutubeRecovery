@@ -406,6 +406,17 @@ class LeafPlayerActivity : Activity() {
         if (customView != null) leaveYouTubeFullscreen() else super.onBackPressed()
     }
 
+    override fun onResume() {
+        super.onResume()
+        player.onResume()
+        applyImmersiveMode()
+    }
+
+    override fun onPause() {
+        player.onPause()
+        super.onPause()
+    }
+
     override fun onDestroy() {
         if (customView != null) leaveYouTubeFullscreen()
         player.stopLoading()
