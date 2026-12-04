@@ -78,9 +78,7 @@ object LeafBackupImporter {
         val statuses=JSONObject(prefs.getString("video_watch_statuses","{}")?:"{}")
         val playlists=runCatching{JSONObject(prefs.getString("global_video_playlists","{}")?:"{}")}.getOrDefault(JSONObject())
         val standaloneFolders=runCatching{JSONObject(prefs.getString("video_library_folders","{}")?:"{}")}.getOrDefault(JSONObject())
-        root.optJSONObject("videoLibraryFolders")?.let{incoming->incoming.keys().forEach{k->if(!standaloneFolders.has(k))standaloneFolders.put(k,incoming.optString(k,"À classer"))}}
         val homeTools=(prefs.getStringSet("home_tools",emptySet())?:emptySet()).toMutableSet()
-        root.optJSONArray("homeTools")?.let{a->for(i in 0 until a.length())a.optString(i).takeIf{it.isNotBlank()}?.let(homeTools::add)}
 
         payloads.forEach { (_,bytes) ->
             val root=runCatching{JSONObject(bytes.toString(Charsets.UTF_8).removePrefix("\uFEFF"))}.getOrNull()
