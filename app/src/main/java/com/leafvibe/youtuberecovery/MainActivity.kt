@@ -609,6 +609,18 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
             modifier=Modifier.weight(1f).fillMaxWidth(),
             verticalArrangement=Arrangement.spacedBy(8.dp)
         ) {
+            if (shown.isEmpty()) {
+                item {
+                    Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=Panel)) {
+                        Column(Modifier.fillMaxWidth().padding(18.dp),horizontalAlignment=androidx.compose.ui.Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                            Text(if(allVideos.isEmpty()) "Ta bibliothèque est vide" else "Aucun résultat",fontWeight=FontWeight.Bold,color=Color.White)
+                            Text(if(allVideos.isEmpty()) "Ajoute des vidéos dans les fiches de chaînes ou ouvre une vidéo dans LeafPlayer : elle apparaîtra dans l’historique." else "Modifie la recherche ou réinitialise les filtres.",color=Color.LightGray)
+                            if(allVideos.isEmpty()) OutlinedButton(onClick=back) { Text("Voir mes chaînes") }
+                            else OutlinedButton(onClick={playlistFilter="Toutes";folderFilter="Toutes";quickFilter="Toutes";watchFilter="Tous les statuts";query=""}) { Text("Effacer les filtres") }
+                        }
+                    }
+                }
+            }
             items(shown,key={it.channelId+"|"+it.url}) { video ->
                 val quickTool = launchTool
                 val videoId=extractYouTubeVideoId(video.url)
@@ -704,10 +716,12 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
                             if(!videoPrefs.getString("subtitles_$toolVideoKey","").isNullOrBlank()) Text("Sous-titres ✓",color=Green,style=MaterialTheme.typography.labelSmall)
                             if(!videoPrefs.getString("vocabulary_$toolVideoKey","").isNullOrBlank()) Text("Vocabulaire ✓",color=Green,style=MaterialTheme.typography.labelSmall)
                         }
-                        Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
-                            Text("Chaîne : ${video.channelCategory}",color=Color.LightGray,style=MaterialTheme.typography.labelSmall,modifier=Modifier.weight(1f))
-                            if(video.channelId.isNotBlank()) TextButton(onClick={openChannel(video.channelId)}) { Text("Fiche chaîne") } else Text("Ajoutée depuis LeafPlayer",color=Green,style=MaterialTheme.typography.labelSmall)
+                        Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                            OutlinedButton(onClick={selectedCategoryVideo=video},modifier=Modifier.weight(1f)) { Text("Classer") }
+                            OutlinedButton(onClick={selectedVideoDetails=video},modifier=Modifier.weight(1f)) { Text("Détails") }
+                            if(video.channelId.isNotBlank()) TextButton(onClick={openChannel(video.channelId)}) { Text("Chaîne") }
                         }
+                        Text("Origine : ${video.channelCategory}",color=Color.LightGray,style=MaterialTheme.typography.labelSmall)
                     }
                 }
             }
