@@ -1156,4 +1156,3 @@ private fun playTool(context: android.content.Context, url: String, tool: String
             .putExtra("open_tool", tool))
     }
 }
-}
