@@ -72,7 +72,7 @@ object LeafBackupImporter {
         }
         val importedFavorites=linkedSetOf<String>().apply{addAll(prefs.getStringSet("video_favorites",emptySet())?:emptySet())}
         val importedHistory=linkedSetOf<String>().apply{addAll(prefs.getStringSet("video_history",emptySet())?:emptySet())}
-        val importedQueue=linkedSetOf<String>().apply{addAll(prefs.getStringSet("video_queue",emptySet())?:emptySet())}
+        val importedQueue=linkedSetOf<String>().apply{addAll(LeafQueueStore.read(prefs))}
         val importedToolValues=mutableMapOf<String,String>()
         val times=JSONObject(prefs.getString("video_history_timestamps","{}")?:"{}")
         val statuses=JSONObject(prefs.getString("video_watch_statuses","{}")?:"{}")
@@ -128,6 +128,7 @@ object LeafBackupImporter {
             .putStringSet("video_favorites",importedFavorites)
             .putStringSet("video_history",importedHistory)
             .putStringSet("video_queue",importedQueue)
+            .putString("video_queue_order",JSONArray(importedQueue.toList()).toString())
             .putString("video_history_timestamps",times.toString())
             .putString("video_watch_statuses",statuses.toString())
             .putString("global_video_playlists",playlists.toString())
@@ -186,6 +187,7 @@ object LeafBackupImporter {
         val favorites=mergedSet("video_favorites","videoFavorites")
         val history=mergedSet("video_history","videoHistory")
         val queue=mergedSet("video_queue","videoQueue")
+        val orderedQueue=linkedSetOf<String>().apply { addAll(LeafQueueStore.read(prefs)); root.optJSONArray("videoQueueOrder")?.let{a->for(i in 0 until a.length()) a.optString(i).takeIf{it.isNotBlank()}?.let(::add)}; addAll(queue) }
         val times=runCatching{JSONObject(prefs.getString("video_history_timestamps","{}")?:"{}")}.getOrDefault(JSONObject())
         root.optJSONObject("videoHistoryTimestamps")?.let{incoming->incoming.keys().forEach{k->if(incoming.optLong(k)>times.optLong(k))times.put(k,incoming.optLong(k))}}
         val statuses=runCatching{JSONObject(prefs.getString("video_watch_statuses","{}")?:"{}")}.getOrDefault(JSONObject())
@@ -197,7 +199,8 @@ object LeafBackupImporter {
             playlists.put(name,JSONArray(urls))
         }}
         val editor=prefs.edit().putString("video_categories",JSONArray(videoCategories.toList()).toString())
-            .putStringSet("video_favorites",favorites).putStringSet("video_history",history).putStringSet("video_queue",queue)
+            .putStringSet("video_favorites",favorites).putStringSet("video_history",history).putStringSet("video_queue",orderedQueue)
+            .putString("video_queue_order",JSONArray(orderedQueue.toList()).toString())
             .putString("video_history_timestamps",times.toString()).putString("video_watch_statuses",statuses.toString())
             .putString("global_video_playlists",playlists.toString())
         root.optJSONObject("videoTools")?.let{tools->
