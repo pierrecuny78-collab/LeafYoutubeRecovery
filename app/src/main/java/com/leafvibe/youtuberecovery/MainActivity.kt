@@ -391,6 +391,10 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
     var deleteFolderName by remember { mutableStateOf<String?>(null) }
     var removeVideoTarget by remember { mutableStateOf<LibraryVideo?>(null) }
     var newPlaylistName by remember { mutableStateOf("") }
+    var bulkImportDialog by remember { mutableStateOf(false) }
+    var bulkImportText by remember { mutableStateOf("") }
+    var bulkTargetChannelId by remember { mutableStateOf(channels.firstOrNull()?.id.orEmpty()) }
+    var bulkImportResult by remember { mutableStateOf("") }
     var playlistFilter by remember { mutableStateOf("Toutes") }
     var managePlaylistsDialog by remember { mutableStateOf(false) }
     var renamePlaylistName by remember { mutableStateOf<String?>(null) }
@@ -432,6 +436,7 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
             OutlinedButton(onClick={managePlaylistsDialog=true}, enabled=playlistNames.isNotEmpty()) { Text("Gérer") }
             OutlinedButton(onClick={manageFoldersDialog=true}) { Text("Catégories") }
         }
+        OutlinedButton(onClick={bulkImportDialog=true;bulkImportText="";bulkImportResult="";bulkTargetChannelId=channels.firstOrNull()?.id.orEmpty()},modifier=Modifier.fillMaxWidth(),enabled=channels.isNotEmpty()) { Text("Importer plusieurs vidéos à la fois") }
         Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(6.dp)) {
             OutlinedButton(onClick={showAdvancedFilters=!showAdvancedFilters},modifier=Modifier.weight(1f)){Text(if(showAdvancedFilters) "Masquer les filtres" else "Filtres avancés")}
             Box {
@@ -795,6 +800,50 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
         )
     }
 
+    if (bulkImportDialog) AlertDialog(
+        onDismissRequest={bulkImportDialog=false},
+        title={Text("Importer plusieurs vidéos")},
+        text={Column(Modifier.heightIn(max=480.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            Text("Colle plusieurs liens YouTube : un lien par ligne. Les doublons déjà présents dans la bibliothèque seront ignorés.")
+            var channelMenuExpanded by remember { mutableStateOf(false) }
+            Box {
+                OutlinedButton(onClick={channelMenuExpanded=true},modifier=Modifier.fillMaxWidth()) {
+                    Text("Chaîne : "+(channels.firstOrNull{it.id==bulkTargetChannelId}?.name ?: "Choisir une chaîne"))
+                }
+                DropdownMenu(expanded=channelMenuExpanded,onDismissRequest={channelMenuExpanded=false}) {
+                    channels.forEach { channel ->
+                        DropdownMenuItem(text={Text(channel.name)},onClick={bulkTargetChannelId=channel.id;channelMenuExpanded=false})
+                    }
+                }
+            }
+            OutlinedTextField(value=bulkImportText,onValueChange={bulkImportText=it},modifier=Modifier.fillMaxWidth(),minLines=6,maxLines=12,label={Text("Liens YouTube")},placeholder={Text("Un lien par ligne")})
+            if(bulkImportResult.isNotBlank()) Text(bulkImportResult,color=Green)
+        }},
+        confirmButton={TextButton(onClick={
+            val target=channels.firstOrNull{it.id==bulkTargetChannelId}
+            if(target==null) bulkImportResult="Choisis d’abord une chaîne."
+            else {
+                val existing=channels.flatMap{it.videos.lines()}.mapNotNull{extractYouTubeVideoId(it.trim())}.toSet()
+                val seen=existing.toMutableSet()
+                val valid=mutableListOf<String>()
+                var invalid=0
+                var duplicates=0
+                bulkImportText.lines().map{it.trim()}.filter{it.isNotBlank()}.forEach { raw ->
+                    val id=extractYouTubeVideoId(raw)
+                    if(id==null) invalid++
+                    else if(!seen.add(id)) duplicates++
+                    else valid.add("https://www.youtube.com/watch?v=$id")
+                }
+                if(valid.isNotEmpty()) {
+                    val updated=channels.map{channel->if(channel.id==target.id) channel.copy(videos=(channel.videos.lines().map{it.trim()}.filter{it.isNotBlank()}+valid).distinct().joinToString("\n")) else channel}
+                    saveChannels(updated)
+                }
+                bulkImportResult="Ajoutées : "+valid.size+" · Doublons ignorés : "+duplicates+" · Liens invalides : "+invalid
+                if(valid.isNotEmpty()) bulkImportText=""
+            }
+        }) { Text("Importer") }},
+        dismissButton={TextButton(onClick={bulkImportDialog=false}) { Text("Fermer") }}
+    )
     playlistDialogVideo?.let { video ->
         AlertDialog(onDismissRequest={playlistDialogVideo=null}, title={Text("Ajouter à une playlist")}, text={Column(Modifier.heightIn(max=360.dp).verticalScroll(rememberScrollState())) {
             if(playlistNames.isEmpty()) Text("Crée d’abord une playlist commune.")
