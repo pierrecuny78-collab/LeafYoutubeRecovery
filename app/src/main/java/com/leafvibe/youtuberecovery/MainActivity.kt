@@ -839,8 +839,8 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
                 val key=extractYouTubeVideoId(target.url) ?: target.url
                 favoriteVideoIds=favoriteVideoIds-key
                 historyVideoIds=historyVideoIds-key
-                videoQueueIds=videoQueueIds-target.let{extractYouTubeVideoId(it.url)?:it.url}
-                videoPrefs.edit().putStringSet("video_favorites",favoriteVideoIds).putStringSet("video_history",historyVideoIds).putStringSet("video_queue",videoQueueIds).apply()
+                videoQueueOrder=LeafQueueStore.remove(videoPrefs,key)
+                videoPrefs.edit().putStringSet("video_favorites",favoriteVideoIds).putStringSet("video_history",historyVideoIds).apply()
                 val statuses=JSONObject(watchStatuses.toString()).apply { remove(key) }
                 watchStatuses=statuses
                 videoPrefs.edit().putString("video_watch_statuses",statuses.toString()).apply()
