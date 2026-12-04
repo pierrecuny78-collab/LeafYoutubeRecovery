@@ -66,6 +66,7 @@ object LeafBackupImporter {
         }
         val importedFavorites=linkedSetOf<String>().apply{addAll(prefs.getStringSet("video_favorites",emptySet())?:emptySet())}
         val importedHistory=linkedSetOf<String>().apply{addAll(prefs.getStringSet("video_history",emptySet())?:emptySet())}
+        val importedQueue=linkedSetOf<String>().apply{addAll(prefs.getStringSet("video_queue",emptySet())?:emptySet())}
         val importedToolValues=mutableMapOf<String,String>()
         val times=JSONObject(prefs.getString("video_history_timestamps","{}")?:"{}")
         val statuses=JSONObject(prefs.getString("video_watch_statuses","{}")?:"{}")
@@ -99,7 +100,7 @@ object LeafBackupImporter {
             }
             root.optJSONArray("categories")?.let { a -> for(i in 0 until a.length()) a.optString(i).takeIf{it.isNotBlank()}?.let(categorySet::add) }
             root.optJSONArray("videoCategories")?.let { a -> for(i in 0 until a.length()) a.optString(i).takeIf{it.isNotBlank()}?.let(videoCategorySet::add) }
-            listOf("videoFavorites" to importedFavorites,"videoHistory" to importedHistory).forEach { (field,target) ->
+            listOf("videoFavorites" to importedFavorites,"videoHistory" to importedHistory,"videoQueue" to importedQueue).forEach { (field,target) ->
                 root.optJSONArray(field)?.let{a->for(i in 0 until a.length()) a.optString(i).takeIf{it.isNotBlank()}?.let(target::add)}
             }
             root.optJSONObject("videoHistoryTimestamps")?.let { incoming -> incoming.keys().forEach { k -> if(incoming.optLong(k)>times.optLong(k)) times.put(k,incoming.optLong(k)) } }
@@ -120,6 +121,7 @@ object LeafBackupImporter {
             .putString("video_categories",JSONArray(videoCategorySet.toList()).toString())
             .putStringSet("video_favorites",importedFavorites)
             .putStringSet("video_history",importedHistory)
+            .putStringSet("video_queue",importedQueue)
             .putString("video_history_timestamps",times.toString())
             .putString("video_watch_statuses",statuses.toString())
             .putString("global_video_playlists",playlists.toString())
