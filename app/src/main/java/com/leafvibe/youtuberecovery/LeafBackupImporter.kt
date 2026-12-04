@@ -229,9 +229,11 @@ object LeafBackupImporter {
         val seen=linkedSetOf<String>()
         val kept=mutableListOf<String>()
         var added=0
-        (existing.lines()+incoming.lines()).map{it.trim()}.filter{it.isNotBlank()}.forEach { url ->
-            val key=videoIdentityKey(url)
-            if(seen.add(key)) { kept.add(url); if(url in incoming.lines().map{it.trim()}) added++ }
+        existing.lines().map{it.trim()}.filter{it.isNotBlank()}.forEach { url ->
+            if(seen.add(videoIdentityKey(url))) kept.add(url)
+        }
+        incoming.lines().map{it.trim()}.filter{it.isNotBlank()}.forEach { url ->
+            if(seen.add(videoIdentityKey(url))) { kept.add(url); added++ }
         }
         return kept.joinToString("\n") to added
     }
