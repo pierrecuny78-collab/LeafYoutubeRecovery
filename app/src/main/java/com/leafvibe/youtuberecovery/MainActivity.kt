@@ -63,7 +63,7 @@ class MainActivity:ComponentActivity(){
 }
 
 @Composable private fun Home(cats:List<String>,channels:List<Channel>,saveCats:(List<String>)->Unit,saveChannels:(List<Channel>)->Unit,open:(Channel)->Unit,search:(String)->Unit,openLibrary:(String?)->Unit){
- var filter by remember{mutableStateOf("Toutes")};var query by remember{mutableStateOf("")};val context=LocalContext.current;var toolDialog by remember{mutableStateOf(false)};var selectedTool by remember{mutableStateOf("LeafPlayer")};var backupDialog by remember{mutableStateOf(false)};var backupText by remember{mutableStateOf("")};var backupMessage by remember{mutableStateOf("")};var tools by remember{mutableStateOf(context.getSharedPreferences("leaf_youtube_recovery",Context.MODE_PRIVATE).getStringSet("home_tools",setOf("LeafPlayer","LeafTranscript","LeafTranslate","LeafSummary","LeafSubtitles","LeafChapters","LeafLinks","LeafVocabulary","LeafNotes","LeafSimilar","LeafDiscover","LeafPlaylist","LeafGraph","LeafStats","LeafSound","LeafColour","LeafBridge","LeafTracker","LeafWallpaper","LeafSearch","LeafExport"))!!.toSet())};val availableTools=listOf("LeafPlayer","LeafTranscript","LeafTranscribe","LeafTranslate","LeafSummary","LeafSubtitles","LeafChapters","LeafLinks","LeafVocabulary","LeafNotes","LeafSimilar","LeafDiscover","LeafPlaylist","LeafGraph","LeafStats","LeafSound","LeafColour","LeafBridge","LeafTracker","LeafWallpaper","LeafSearch","LeafExport","LeafActu","LeafLibrary","LeafBrowser","LeafFavorites","LeafBackup","LeafStorage","LeafAppManager","LeafUpdate","LeafHistory","LeafWidgets","LeafNavigation","LeafChannel","LeafWatch","LeafQueue","LeafMarkers","LeafCollections","LeafWeb","LeafMath","LeafPhysique-chimie","LeafHistoire","LeafGeographie","LeafTechnologie","LeafAstronomie","LeafAstrologie","LeafGeologie","LeafRecorder","LeafMontage","LeafRepair","LeafMotion","LeafMind","LeafMood","LeafDream","LeafJourney","LeafDiscovery","LeafQuest","LeafAlive","LeafAdventure")
+ var filter by remember{mutableStateOf("Toutes")};var query by remember{mutableStateOf("")};val context=LocalContext.current;var toolDialog by remember{mutableStateOf(false)};var selectedTool by remember{mutableStateOf("LeafPlayer")};var backupDialog by remember{mutableStateOf(false)};var backupText by remember{mutableStateOf("")};var backupMessage by remember{mutableStateOf("")};var exportPayload by remember{mutableStateOf("")};val exportLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")){uri->if(uri!=null)runCatching{context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use{it.write(exportPayload)}?:error("Impossible d’écrire le fichier.")}.onSuccess{android.widget.Toast.makeText(context,"Sauvegarde JSON enregistrée.",android.widget.Toast.LENGTH_LONG).show()}.onFailure{android.widget.Toast.makeText(context,"Export impossible : "+(it.message?:"erreur"),android.widget.Toast.LENGTH_LONG).show()}};var tools by remember{mutableStateOf(context.getSharedPreferences("leaf_youtube_recovery",Context.MODE_PRIVATE).getStringSet("home_tools",setOf("LeafPlayer","LeafTranscript","LeafTranslate","LeafSummary","LeafSubtitles","LeafChapters","LeafLinks","LeafVocabulary","LeafNotes","LeafSimilar","LeafDiscover","LeafPlaylist","LeafGraph","LeafStats","LeafSound","LeafColour","LeafBridge","LeafTracker","LeafWallpaper","LeafSearch","LeafExport"))!!.toSet())};val availableTools=listOf("LeafPlayer","LeafTranscript","LeafTranscribe","LeafTranslate","LeafSummary","LeafSubtitles","LeafChapters","LeafLinks","LeafVocabulary","LeafNotes","LeafSimilar","LeafDiscover","LeafPlaylist","LeafGraph","LeafStats","LeafSound","LeafColour","LeafBridge","LeafTracker","LeafWallpaper","LeafSearch","LeafExport","LeafActu","LeafLibrary","LeafBrowser","LeafFavorites","LeafBackup","LeafStorage","LeafAppManager","LeafUpdate","LeafHistory","LeafWidgets","LeafNavigation","LeafChannel","LeafWatch","LeafQueue","LeafMarkers","LeafCollections","LeafWeb","LeafMath","LeafPhysique-chimie","LeafHistoire","LeafGeographie","LeafTechnologie","LeafAstronomie","LeafAstrologie","LeafGeologie","LeafRecorder","LeafMontage","LeafRepair","LeafMotion","LeafMind","LeafMood","LeafDream","LeafJourney","LeafDiscovery","LeafQuest","LeafAlive","LeafAdventure")
  val importLauncher=rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()){uris->if(uris.isNotEmpty()){val result=runCatching{LeafBackupImporter.import(context,uris)};result.onSuccess{saveChannels(it.channels);saveCats(it.categories);backupMessage=it.message}.onFailure{backupMessage="Import impossible : "+(it.message ?: "fichier invalide")};backupDialog=true}}
  var catDialog by remember{mutableStateOf(false)};var editing by remember{mutableStateOf<String?>(null)};var catName by remember{mutableStateOf("")}
  var addDialog by remember{mutableStateOf(false)};var name by remember{mutableStateOf("")};var url by remember{mutableStateOf("")};var newCat by remember{mutableStateOf("Non classées")};var addError by remember{mutableStateOf("")};var avatarUrl by remember{mutableStateOf("")};var autoDescription by remember{mutableStateOf("")};var lookupBusy by remember{mutableStateOf(false)};var lookupMessage by remember{mutableStateOf("")}
@@ -80,7 +80,7 @@ class MainActivity:ComponentActivity(){
  item{FilterChip(filter=="Toutes",{filter="Toutes"},label={Text("Toutes ("+channels.size+")")})}
  items(cats){c->Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){FilterChip(selected=filter==c,onClick={filter=c},label={Text(c+" ("+channels.count{it.category==c}+")")},modifier=Modifier.weight(1f));IconButton(onClick={editing=c;catName=c;catDialog=true}){Icon(Icons.Default.Edit,"Renommer")};if(c!="Non classées")IconButton(onClick={saveChannels(channels.map{if(it.category==c)it.copy(category="Non classées")else it});saveCats(cats.filterNot{it==c});if(filter==c)filter="Non classées"}){Icon(Icons.Default.Delete,"Supprimer")}}}
  }
- Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Text("Chaînes ("+shown.size+")",style=MaterialTheme.typography.titleLarge);Spacer(Modifier.weight(1f));TextButton(onClick={val a=JSONArray();channels.forEach{a.put(JSONObject().put("id",it.id).put("name",it.name).put("url",it.url).put("category",it.category).put("notes",it.notes).put("videos",it.videos).put("playlists",it.playlists).put("favorite",it.favorite).put("collection",it.collection).put("description",it.description).put("videoFolders",it.videoFolders).put("avatarUrl",it.avatarUrl).put("socialLinks",it.socialLinks))};val playerPrefs=context.getSharedPreferences("leaf_youtube_recovery",Context.MODE_PRIVATE);val savedVideoTools=JSONObject();playerPrefs.all.filterKeys{listOf("notes_","chapters_","links_","transcript_","translation_","summary_","subtitles_","vocabulary_").any{prefix->it.startsWith(prefix)}}.forEach{(key,value)->if(value is String)savedVideoTools.put(key,value)};val root=JSONObject().put("format","LeafYoutubeRecovery").put("version",5).put("categories",JSONArray(cats)).put("videoCategories",JSONArray(playerPrefs.getString("video_categories","[]") ?: "[]")).put("channels",a).put("globalVideoPlaylists",JSONObject(playerPrefs.getString("global_video_playlists","{}") ?: "{}")).put("videoTools",savedVideoTools).put("videoFavorites",JSONArray((playerPrefs.getStringSet("video_favorites",emptySet()) ?: emptySet()).toList())).put("videoHistory",JSONArray((playerPrefs.getStringSet("video_history",emptySet()) ?: emptySet()).toList())).put("videoHistoryTimestamps",JSONObject(playerPrefs.getString("video_history_timestamps","{}") ?: "{}")).put("videoWatchStatuses",JSONObject(playerPrefs.getString("video_watch_statuses","{}") ?: "{}")).put("videoQueue",JSONArray((playerPrefs.getStringSet("video_queue",emptySet()) ?: emptySet()).toList()));val send=Intent(Intent.ACTION_SEND).setType("application/json").putExtra(Intent.EXTRA_SUBJECT,"Sauvegarde LeafYoutubeRecovery").putExtra(Intent.EXTRA_TEXT,root.toString(2));context.startActivity(Intent.createChooser(send,"Exporter ma bibliothèque"))}){Icon(Icons.Default.Share,null);Text("Exporter")};TextButton(onClick={backupText="";backupDialog=true}){Text("Importer")}}
+ Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Text("Chaînes ("+shown.size+")",style=MaterialTheme.typography.titleLarge);Spacer(Modifier.weight(1f));TextButton(onClick={exportPayload=buildLeafYoutubeBackup(context,channels,cats);exportLauncher.launch("LeafYoutubeRecovery-backup-${System.currentTimeMillis()}.json")}){Icon(Icons.Default.Share,null);Text("Exporter")};TextButton(onClick={backupText="";backupDialog=true}){Text("Importer")}}
  LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)){items(shown,key={it.id}){c->Card(Modifier.fillMaxWidth().clickable{open(c)},colors=CardDefaults.cardColors(containerColor=Panel)){Column(Modifier.padding(14.dp)){Text(c.name,fontWeight=FontWeight.Bold);Text(c.category,color=Green);Text(c.url,color=Color.LightGray,maxLines=1);if(c.description.isNotBlank())Text(c.description,color=Color.LightGray,maxLines=2);if(c.collection.isNotBlank())Text("Collection : "+c.collection,color=Color.LightGray)};IconButton(onClick={saveChannels(channels.map{if(it.id==c.id)it.copy(favorite=!it.favorite)else it})}){Icon(if(c.favorite)Icons.Default.Favorite else Icons.Default.FavoriteBorder,"Favori",tint=if(c.favorite)Green else Color.LightGray)}}}}
 
  }}
@@ -363,6 +363,7 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
     var historyVideoIds by remember { mutableStateOf(videoPrefs.getStringSet("video_history", emptySet())?.toSet() ?: emptySet()) }
     var historyTimestamps by remember { mutableStateOf(runCatching { JSONObject(videoPrefs.getString("video_history_timestamps", "{}") ?: "{}") }.getOrDefault(JSONObject())) }
     var selectedVideoDetails by remember { mutableStateOf<LibraryVideo?>(null) }
+    var selectedCategoryVideo by remember { mutableStateOf<LibraryVideo?>(null) }
     var globalPlaylists by remember { mutableStateOf(runCatching { JSONObject(context.getSharedPreferences("leaf_youtube_recovery", Context.MODE_PRIVATE).getString("global_video_playlists", "{}") ?: "{}") }.getOrDefault(JSONObject())) }
     var playlistDialogVideo by remember { mutableStateOf<LibraryVideo?>(null) }
     var createPlaylistDialog by remember { mutableStateOf(false) }
@@ -400,7 +401,7 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
         (playlistFilter=="Toutes" || video.url in playlistUrls(playlistFilter)) &&
         (quickFilter=="Toutes" || (quickFilter=="Favoris" && id in favoriteVideoIds) || (quickFilter=="Historique" && id in historyVideoIds) || (quickFilter=="File" && id in videoQueueIds)) &&
         (watchFilter=="Tous les statuts" || watchStatuses.optString(id, "À regarder")==watchFilter) &&
-        (query.isBlank() || listOf(video.url,video.channelName,video.channelCategory,video.folder,videoPrefs.getString("notes_$id","").orEmpty(),videoPrefs.getString("chapters_$id","").orEmpty(),videoPrefs.getString("links_$id","").orEmpty(),videoPrefs.getString("transcript_$id","").orEmpty(),videoPrefs.getString("summary_$id","").orEmpty(),videoPrefs.getString("translation_$id","").orEmpty()).any{it.contains(query,true)})
+        (query.isBlank() || listOf(video.url,video.channelName,video.channelCategory,video.folder,videoPrefs.getString("notes_$id","").orEmpty(),videoPrefs.getString("chapters_$id","").orEmpty(),videoPrefs.getString("links_$id","").orEmpty(),videoPrefs.getString("transcript_$id","").orEmpty(),videoPrefs.getString("summary_$id","").orEmpty(),videoPrefs.getString("translation_$id","").orEmpty(),videoPrefs.getString("subtitles_$id","").orEmpty(),videoPrefs.getString("vocabulary_$id","").orEmpty(),videoPrefs.getString("video_title_$id","").orEmpty()).any{it.contains(query,true)})
     }
     val shown = when(sortMode) { "Chaîne Z–A" -> filteredVideos.sortedByDescending{it.channelName.lowercase()}; "Catégorie" -> filteredVideos.sortedBy{it.folder.lowercase()}; "Lien A–Z" -> filteredVideos.sortedBy{it.url.lowercase()}; "Historique récent" -> filteredVideos.sortedByDescending{video->historyTimestamps.optLong(extractYouTubeVideoId(video.url) ?: video.url,0L)}; else -> filteredVideos.sortedBy{it.channelName.lowercase()} }
     val watchingCount = watchStatuses.keys().asSequence().count { watchStatuses.optString(it)=="En cours" }
@@ -459,7 +460,17 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
             items(shown,key={it.channelId+"|"+it.url}) { video ->
                 val quickTool = launchTool
                 val videoId=extractYouTubeVideoId(video.url)
-                var menuExpanded by remember(video.channelId,video.url) { mutableStateOf(false) }
+                val videoKey=videoId ?: video.url
+                var videoTitle by remember(videoKey) { mutableStateOf(videoPrefs.getString("video_title_$videoKey","").orEmpty()) }
+                LaunchedEffect(videoKey) {
+                    if(videoTitle.isBlank() && videoId!=null) {
+                        val resolved=resolveYouTubeVideoTitle(video.url)
+                        if(!resolved.isNullOrBlank()) {
+                            videoTitle=resolved
+                            videoPrefs.edit().putString("video_title_$videoKey",resolved).apply()
+                        }
+                    }
+                }
                 var statusMenuExpanded by remember(video.channelId,video.url) { mutableStateOf(false) }
                 var moreActionsExpanded by remember(video.channelId,video.url) { mutableStateOf(false) }
                 Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=Panel)) {
@@ -467,16 +478,14 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
                         Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
                             if(videoId!=null) AsyncImage(model="https://img.youtube.com/vi/$videoId/hqdefault.jpg",contentDescription="Miniature vidéo",modifier=Modifier.width(104.dp).height(60.dp))
                             Column(Modifier.weight(1f).padding(start=8.dp)) {
-                                Text(video.channelName,fontWeight=FontWeight.Bold,color=Color.White)
-                                Text(video.folder,color=Green,style=MaterialTheme.typography.bodySmall)
-                                Text(video.url,maxLines=1,color=Color.LightGray,style=MaterialTheme.typography.labelSmall)
+                                Text(videoTitle.ifBlank { video.url },fontWeight=FontWeight.Bold,color=Color.White,maxLines=2)
+                                Text(video.channelName,color=Green,style=MaterialTheme.typography.bodySmall)
+                                Text(video.folder,color=Color.LightGray,style=MaterialTheme.typography.labelSmall)
                                 if(quickTool!=null) TextButton(onClick={playTool(context,video.url,quickTool)}) { Text("Ouvrir "+quickTool.removePrefix("Leaf")) }
                             }
                             Button(onClick={play(video.url)}) { Text("Lire") }
                         }
-                        val videoKey = extractYouTubeVideoId(video.url) ?: video.url
                         Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
-                            TextButton(onClick={selectedVideoDetails=video}) { Text("Fiche") }
                             TextButton(onClick={statusMenuExpanded=true}) { Text("Statut : ${watchStatuses.optString(videoKey, "À regarder")}") }
                             DropdownMenu(expanded=statusMenuExpanded,onDismissRequest={statusMenuExpanded=false}) {
                                 listOf("À regarder","En cours","Terminé").forEach { status ->
@@ -490,7 +499,7 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
                             }
                         }
                         Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
-                            TextButton(onClick={selectedVideoDetails=video}) { Text("Fiche") }
+                            Spacer(Modifier.weight(1f))
                             Box {
                                 TextButton(onClick={moreActionsExpanded=true}) { Text("Plus ⋮") }
                                 DropdownMenu(expanded=moreActionsExpanded,onDismissRequest={moreActionsExpanded=false}) {
@@ -501,14 +510,16 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
                                         videoPrefs.edit().putStringSet("video_favorites",next).apply()
                                         moreActionsExpanded=false
                                     })
-                                    DropdownMenuItem(text={Text(if(videoKey in historyVideoIds) "Déjà ouverte" else "Marquer comme ouverte")},onClick={
+                                    DropdownMenuItem(text={Text(if(videoKey in historyVideoIds) "Déjà dans l’historique" else "Marquer comme ouverte")},onClick={
                                         val next=historyVideoIds+videoKey
                                         historyVideoIds=next
-                                        videoPrefs.edit().putStringSet("video_history",next).apply()
+                                        val times=JSONObject(historyTimestamps.toString()).put(videoKey,System.currentTimeMillis())
+                                        historyTimestamps=times
+                                        videoPrefs.edit().putStringSet("video_history",next).putString("video_history_timestamps",times.toString()).apply()
                                         moreActionsExpanded=false
                                     })
-                                    DropdownMenuItem(text={Text("Classer dans une catégorie")},onClick={menuExpanded=true;moreActionsExpanded=false})
-                                    DropdownMenuItem(text={Text("Ajouter / retirer de la file")},onClick={
+                                    DropdownMenuItem(text={Text("Classer dans une catégorie")},onClick={selectedCategoryVideo=video;moreActionsExpanded=false})
+                                    DropdownMenuItem(text={Text(if(videoKey in videoQueueIds) "Retirer de la file" else "Ajouter à la file")},onClick={
                                         val next=videoQueueIds.toMutableSet()
                                         if(videoKey in next) next.remove(videoKey) else next.add(videoKey)
                                         videoQueueIds=next
@@ -548,21 +559,31 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
                             Text("Chaîne : ${video.channelCategory}",color=Color.LightGray,style=MaterialTheme.typography.labelSmall,modifier=Modifier.weight(1f))
                             TextButton(onClick={openChannel(video.channelId)}) { Text("Fiche chaîne") }
                         }
-                        DropdownMenu(expanded=menuExpanded,onDismissRequest={menuExpanded=false}) {
-                            folders.forEach { folder -> DropdownMenuItem(text={Text(folder)},onClick={
-                                val target=channels.firstOrNull{it.id==video.channelId}
-                                if(target!=null) {
-                                    val updatedFolders=runCatching{JSONObject(target.videoFolders)}.getOrDefault(JSONObject())
-                                    updatedFolders.put(video.url,folder)
-                                    saveChannels(channels.map{if(it.id==video.channelId)it.copy(videoFolders=updatedFolders.toString())else it})
-                                }
-                                menuExpanded=false
-                            }) }
-                        }
                     }
                 }
             }
         }
+    }
+    selectedCategoryVideo?.let { target ->
+        AlertDialog(
+            onDismissRequest={selectedCategoryVideo=null},
+            title={Text("Classer la vidéo")},
+            text={Column(Modifier.heightIn(max=360.dp).verticalScroll(rememberScrollState())) {
+                Text("Choisis une catégorie pour ${target.channelName}.")
+                folders.forEach { folder ->
+                    TextButton(onClick={
+                        val channel=channels.firstOrNull{it.id==target.channelId}
+                        if(channel!=null) {
+                            val map=runCatching{JSONObject(channel.videoFolders)}.getOrDefault(JSONObject())
+                            map.put(target.url,folder)
+                            saveChannels(channels.map{if(it.id==target.channelId)it.copy(videoFolders=map.toString())else it})
+                        }
+                        selectedCategoryVideo=null
+                    },modifier=Modifier.fillMaxWidth()) { Text(folder) }
+                }
+            }},
+            confirmButton={TextButton(onClick={selectedCategoryVideo=null}){Text("Fermer")}}
+        )
     }
     selectedVideoDetails?.let { detailVideo ->
         val detailKey=extractYouTubeVideoId(detailVideo.url) ?: detailVideo.url
