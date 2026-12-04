@@ -351,6 +351,10 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
     var folderFilter by remember { mutableStateOf("Toutes") }
     var quickFilter by remember { mutableStateOf("Toutes") }
     var watchFilter by remember { mutableStateOf("Tous les statuts") }
+    var showAdvancedFilters by remember { mutableStateOf(false) }
+    var sortMode by remember { mutableStateOf("Chaîne A–Z") }
+    var sortMenuExpanded by remember { mutableStateOf(false) }
+    var videoQueueIds by remember { mutableStateOf(videoPrefs.getStringSet("video_queue", emptySet())?.toSet() ?: emptySet()) }
     val context = LocalContext.current
     val videoPrefs = context.getSharedPreferences("leaf_youtube_recovery", Context.MODE_PRIVATE)
     val launchTool = initialTool?.takeIf { it in setOf("LeafTranscript","LeafTranslate","LeafSummary","LeafSubtitles","LeafChapters","LeafLinks","LeafVocabulary","LeafNotes") }
@@ -394,22 +398,32 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
         val id = extractYouTubeVideoId(video.url) ?: video.url
         (folderFilter=="Toutes" || video.folder==folderFilter) &&
         (playlistFilter=="Toutes" || video.url in playlistUrls(playlistFilter)) &&
-        (quickFilter=="Toutes" || (quickFilter=="Favoris" && id in favoriteVideoIds) || (quickFilter=="Historique" && id in historyVideoIds)) &&
+        (quickFilter=="Toutes" || (quickFilter=="Favoris" && id in favoriteVideoIds) || (quickFilter=="Historique" && id in historyVideoIds) || (quickFilter=="File" && id in videoQueueIds)) &&
         (watchFilter=="Tous les statuts" || watchStatuses.optString(id, "À regarder")==watchFilter) &&
-        (query.isBlank() || video.url.contains(query,true) || video.channelName.contains(query,true))
+        (query.isBlank() || listOf(video.url,video.channelName,video.channelCategory,video.folder,videoPrefs.getString("notes_$id","").orEmpty(),videoPrefs.getString("chapters_$id","").orEmpty(),videoPrefs.getString("links_$id","").orEmpty(),videoPrefs.getString("transcript_$id","").orEmpty(),videoPrefs.getString("summary_$id","").orEmpty(),videoPrefs.getString("translation_$id","").orEmpty()).any{it.contains(query,true)})
     }
-    val shown = if(quickFilter=="Historique") filteredVideos.sortedByDescending { video -> historyTimestamps.optLong(extractYouTubeVideoId(video.url) ?: video.url, 0L) } else filteredVideos
+    val shown = when(sortMode) { "Chaîne Z–A" -> filteredVideos.sortedByDescending{it.channelName.lowercase()}; "Catégorie" -> filteredVideos.sortedBy{it.folder.lowercase()}; "Lien A–Z" -> filteredVideos.sortedBy{it.url.lowercase()}; "Historique récent" -> filteredVideos.sortedByDescending{video->historyTimestamps.optLong(extractYouTubeVideoId(video.url) ?: video.url,0L)}; else -> filteredVideos.sortedBy{it.channelName.lowercase()} }
     val watchingCount = watchStatuses.keys().asSequence().count { watchStatuses.optString(it)=="En cours" }
     val finishedCount = watchStatuses.keys().asSequence().count { watchStatuses.optString(it)=="Terminé" }
     Column(Modifier.fillMaxSize().background(Navy).padding(16.dp)) {
         TextButton(onClick=back) { Text("← Retour aux chaînes") }
         Text("Bibliothèque vidéo",style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)
         Text("${allVideos.size} vidéos · ${watchingCount} en cours · ${finishedCount} terminées",color=Color.LightGray)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            Button(onClick={createPlaylistDialog=true}, modifier=Modifier.weight(1f)) { Text("+ Nouvelle playlist") }
-            OutlinedButton(onClick={managePlaylistsDialog=true}, enabled=playlistNames.isNotEmpty()) { Text("Playlists") }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+            Button(onClick={createPlaylistDialog=true}, modifier=Modifier.weight(1f)) { Text("+ Playlist") }
+            OutlinedButton(onClick={managePlaylistsDialog=true}, enabled=playlistNames.isNotEmpty()) { Text("Gérer") }
             OutlinedButton(onClick={manageFoldersDialog=true}) { Text("Catégories") }
-            OutlinedButton(onClick={
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+            OutlinedButton(onClick={showAdvancedFilters=!showAdvancedFilters},modifier=Modifier.weight(1f)){Text(if(showAdvancedFilters) "Masquer les filtres" else "Filtres avancés")}
+            Box {
+                OutlinedButton(onClick={sortMenuExpanded=true}) { Text("Trier : $sortMode") }
+                DropdownMenu(expanded=sortMenuExpanded,onDismissRequest={sortMenuExpanded=false}) {
+                    listOf("Chaîne A–Z","Chaîne Z–A","Catégorie","Lien A–Z","Historique récent").forEach{mode->DropdownMenuItem(text={Text(mode)},onClick={sortMode=mode;sortMenuExpanded=false})}
+                }
+            }
+        }
+        OutlinedButton(onClick={
                 favoriteVideoIds=videoPrefs.getStringSet("video_favorites",emptySet())?.toSet() ?: emptySet()
                 historyVideoIds=videoPrefs.getStringSet("video_history",emptySet())?.toSet() ?: emptySet()
                 historyTimestamps=runCatching { JSONObject(videoPrefs.getString("video_history_timestamps", "{}") ?: "{}") }.getOrDefault(JSONObject())
@@ -419,10 +433,11 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
         }
         OutlinedTextField(value=query,onValueChange={query=it},modifier=Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("Rechercher une vidéo ou une chaîne")},leadingIcon={Icon(Icons.Default.Search,null)})
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-            listOf("Toutes","Favoris","Historique").forEach { mode ->
-                FilterChip(selected=quickFilter==mode,onClick={quickFilter=mode},label={Text(when(mode){"Favoris"->"★ Favoris (${favoriteVideoIds.size})";"Historique"->"Récemment ouvertes (${historyVideoIds.size})";else->"Toutes les vidéos"})})
+            listOf("Toutes","Favoris","Historique","File").forEach { mode ->
+                FilterChip(selected=quickFilter==mode,onClick={quickFilter=mode},label={Text(when(mode){"Favoris"->"★ Favoris (${favoriteVideoIds.size})";"Historique"->"Récemment ouvertes (${historyVideoIds.size})";"File"->"File (${videoQueueIds.size})";else->"Toutes (${allVideos.size})"})})
             }
         }
+        if(showAdvancedFilters) {
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
             listOf("Tous les statuts","À regarder","En cours","Terminé").forEach { status ->
                 FilterChip(selected=watchFilter==status,onClick={watchFilter=status},label={Text(status)})
@@ -435,6 +450,7 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
             FilterChip(selected=folderFilter=="Toutes",onClick={folderFilter="Toutes"},label={Text("Toutes (${allVideos.size})")})
             folders.forEach { folder -> FilterChip(selected=folderFilter==folder,onClick={folderFilter=folder},label={Text("$folder (${allVideos.count{it.folder==folder}})")}) }
+        }
         }
         Text("${shown.size} résultat(s)",color=Green)
         LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -491,6 +507,12 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
                             TextButton(onClick={playTool(context,video.url,"LeafSummary")}) { Text("Résumé") }
                             TextButton(onClick={playTool(context,video.url,"LeafSubtitles")}) { Text("Sous-titres") }
                             TextButton(onClick={playTool(context,video.url,"LeafVocabulary")}) { Text("Vocabulaire") }
+                            TextButton(onClick={
+                                val next=videoQueueIds.toMutableSet()
+                                if(videoKey in next) next.remove(videoKey) else next.add(videoKey)
+                                videoQueueIds=next
+                                videoPrefs.edit().putStringSet("video_queue",next).apply()
+                            }) { Text(if(videoKey in videoQueueIds) "✓ File" else "+ File") }
                             TextButton(onClick={playlistDialogVideo=video}) { Text("Playlist") }
                             TextButton(onClick={removeVideoTarget=video}) { Text("Retirer",color=MaterialTheme.colorScheme.error) }
                         }
@@ -706,7 +728,8 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
                 val key=extractYouTubeVideoId(target.url) ?: target.url
                 favoriteVideoIds=favoriteVideoIds-key
                 historyVideoIds=historyVideoIds-key
-                videoPrefs.edit().putStringSet("video_favorites",favoriteVideoIds).putStringSet("video_history",historyVideoIds).apply()
+                videoQueueIds=videoQueueIds-target.let{extractYouTubeVideoId(it.url)?:it.url}
+                videoPrefs.edit().putStringSet("video_favorites",favoriteVideoIds).putStringSet("video_history",historyVideoIds).putStringSet("video_queue",videoQueueIds).apply()
                 val statuses=JSONObject(watchStatuses.toString()).apply { remove(key) }
                 watchStatuses=statuses
                 videoPrefs.edit().putString("video_watch_statuses",statuses.toString()).apply()
