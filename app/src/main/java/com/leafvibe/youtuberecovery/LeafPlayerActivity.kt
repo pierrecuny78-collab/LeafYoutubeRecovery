@@ -230,7 +230,6 @@ class LeafPlayerActivity : Activity() {
             visibility = View.GONE
         }
         toolsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(6), 0, 0) }
-        toolsRow.addView(makeButton("⚙ Gérer") { showToolManager() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44)).apply { setMargins(dp(4), 0, dp(4), 0) })
         toolsScroll.addView(toolsRow)
         bottomPanel.addView(toolsScroll)
         bottomPanel.addView(TextView(this).apply {
@@ -264,6 +263,7 @@ class LeafPlayerActivity : Activity() {
 
     private fun refreshTools() {
         toolsRow.removeAllViews()
+        toolsRow.addView(makeButton("⚙ Gérer") { showToolManager() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44)).apply { setMargins(dp(4), 0, dp(4), 0) })
         val visible = tools.filter { it in toolDescriptions.keys }.sortedBy { toolDescriptions.keys.indexOf(it) }
         if (visible.isEmpty()) {
             toolsRow.addView(TextView(this).apply { text = "Aucun outil sélectionné"; setTextColor(Color.WHITE); setPadding(dp(8), dp(12), dp(8), dp(12)) })
