@@ -217,7 +217,7 @@ Correction du gestionnaire de barre inférieure : aucun module Leaf n'est lancé
 - Le bilan d'import précise maintenant le nombre de vidéos ajoutées à la chaîne sélectionnée.
 
 
-## Version 0.20.0 — Connexion Player et bibliothèque globale
+## Version 0.20.0 — Connexion LeafPlayer et bibliothèque globale
 - Le sélecteur de catégorie lors de l'ajout d'une chaîne est un menu déroulant compact.
 - Les vidéos ouvertes directement dans LeafPlayer apparaissent aussi dans la bibliothèque globale, même sans fiche de chaîne.
 - Les vidéos issues de l'historique LeafPlayer peuvent être classées dans les catégories de la bibliothèque.
