@@ -106,9 +106,11 @@ object LeafBackupImporter {
             }
             root.optJSONArray("categories")?.let { a -> for(i in 0 until a.length()) a.optString(i).takeIf{it.isNotBlank()}?.let(categorySet::add) }
             root.optJSONArray("videoCategories")?.let { a -> for(i in 0 until a.length()) a.optString(i).takeIf{it.isNotBlank()}?.let(videoCategorySet::add) }
-            listOf("videoFavorites" to importedFavorites,"videoHistory" to importedHistory,"videoQueue" to importedQueue).forEach { (field,target) ->
+            listOf("videoFavorites" to importedFavorites,"videoHistory" to importedHistory).forEach { (field,target) ->
                 root.optJSONArray(field)?.let{a->for(i in 0 until a.length()) a.optString(i).takeIf{it.isNotBlank()}?.let(target::add)}
             }
+            root.optJSONArray("videoQueueOrder")?.let{a->for(i in 0 until a.length()) a.optString(i).takeIf{it.isNotBlank()}?.let(importedQueue::add)}
+            root.optJSONArray("videoQueue")?.let{a->for(i in 0 until a.length()) a.optString(i).takeIf{it.isNotBlank()}?.let(importedQueue::add)}
             root.optJSONObject("videoHistoryTimestamps")?.let { incoming -> incoming.keys().forEach { k -> if(incoming.optLong(k)>times.optLong(k)) times.put(k,incoming.optLong(k)) } }
             root.optJSONObject("videoWatchStatuses")?.let { incoming -> incoming.keys().forEach { k -> if(!statuses.has(k)) statuses.put(k,incoming.optString(k)) } }
             root.optJSONObject("videoTools")?.let { incoming -> incoming.keys().forEach{k->if(!prefs.contains(k) && !importedToolValues.containsKey(k)) importedToolValues[k]=incoming.optString(k)} }
