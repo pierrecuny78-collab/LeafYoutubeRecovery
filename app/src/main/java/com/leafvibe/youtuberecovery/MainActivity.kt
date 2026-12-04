@@ -553,7 +553,7 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
     }
     val filteredVideos = allVideos.filter { video ->
         val id = extractYouTubeVideoId(video.url) ?: video.url
-        (folderFilter=="Toutes" || video.folder==folderFilter) &&
+        (folderFilter=="Toutes" || video.folder==folderFilter || video.folder.startsWith(folderFilter+"/")) &&
         (playlistFilter=="Toutes" || video.url in playlistUrls(playlistFilter)) &&
         (quickFilter=="Toutes" || (quickFilter=="Favoris" && id in favoriteVideoIds) || (quickFilter=="Historique" && id in historyVideoIds) || (quickFilter=="File" && id in videoQueueIds) || (quickFilter=="À reprendre" && watchStatuses.optString(id,"À regarder")=="En cours") || (quickFilter=="À voir" && watchStatuses.optString(id,"À regarder")=="À regarder")) &&
         (watchFilter=="Tous les statuts" || watchStatuses.optString(id, "À regarder")==watchFilter) &&
