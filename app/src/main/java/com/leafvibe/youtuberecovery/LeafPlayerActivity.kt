@@ -247,8 +247,8 @@ class LeafPlayerActivity : Activity() {
         showControlsButton = makeButton("☰") { setControlsVisible(true) }
         showControlsButton.visibility = View.GONE
         root.addView(showControlsButton, FrameLayout.LayoutParams(
-            dp(52), dp(48), Gravity.TOP or Gravity.END
-        ).apply { setMargins(0, dp(8), dp(8), 0) })
+            dp(52), dp(48), Gravity.BOTTOM or Gravity.END
+        ).apply { setMargins(0, 0, dp(12), dp(12)) })
     }
 
     private fun makeButton(label: String, weight: Float = 0f, action: () -> Unit): Button {
