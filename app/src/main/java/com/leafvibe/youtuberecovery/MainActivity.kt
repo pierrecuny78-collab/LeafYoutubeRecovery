@@ -207,10 +207,11 @@ private fun Detail(
             }
             item {
                 Text("Catégorie", color = Green)
-                cats.forEach { cat ->
-                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        RadioButton(selected = category == cat, onClick = { category = cat })
-                        Text(cat)
+                var channelCategoryMenuExpanded by remember(c.id) { mutableStateOf(false) }
+                Box {
+                    OutlinedButton(onClick = { channelCategoryMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) { Text("Catégorie : $category") }
+                    DropdownMenu(expanded = channelCategoryMenuExpanded, onDismissRequest = { channelCategoryMenuExpanded = false }) {
+                        cats.forEach { cat -> DropdownMenuItem(text = { Text(cat) }, onClick = { category = cat; channelCategoryMenuExpanded = false }) }
                     }
                 }
             }
