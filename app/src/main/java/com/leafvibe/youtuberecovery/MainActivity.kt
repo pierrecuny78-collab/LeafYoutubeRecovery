@@ -214,7 +214,7 @@ private fun Detail(
                         if(id==null) invalid++
                         else if(known.add(id)) added.add(candidate)
                     }
-                    videos=(existing+added).distinct().joinToString("\\n")
+                    videos=(existing+added).distinct().joinToString("\n")
                     bulkVideoText=""
                     bulkVideoMessage="${added.size} lien(s) ajouté(s), $invalid lien(s) ignoré(s), doublons évités."
                 },enabled=bulkVideoText.isNotBlank(),modifier=Modifier.fillMaxWidth()) { Text("Importer les liens collés") }
