@@ -448,6 +448,7 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
     var manualVideoUrl by remember { mutableStateOf("") }
     var manualVideoTitle by remember { mutableStateOf("") }
     var manualVideoMessage by remember { mutableStateOf("") }
+    var youtubeSearchQuery by remember { mutableStateOf("") }
     var folderFilter by remember { mutableStateOf("Toutes") }
     var quickFilter by remember { mutableStateOf("Toutes") }
     var watchFilter by remember { mutableStateOf("Tous les statuts") }
@@ -578,6 +579,8 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
             Text("Rechercher une vidéo sur YouTube et l'enregistrer")
         }
         Text("Ajoute une vidéo en collant son lien YouTube. Elle sera enregistrée ici, même si tu ne l’as pas encore regardée.",color=Color.LightGray,style=MaterialTheme.typography.bodySmall)
+        OutlinedTextField(value=youtubeSearchQuery,onValueChange={youtubeSearchQuery=it},modifier=Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("Titre, sujet ou nom de chaîne…")},label={Text("Recherche YouTube sans lien")})
+        Button(onClick={youtubePickLauncher.launch(Intent(context,LeafSearchActivity::class.java).putExtra("pick_video",true).putExtra("search_query",youtubeSearchQuery))},enabled=youtubeSearchQuery.isNotBlank(),modifier=Modifier.fillMaxWidth()) { Text("Rechercher sur YouTube") }
         OutlinedTextField(value=manualVideoUrl,onValueChange={manualVideoUrl=it;manualVideoMessage=""},modifier=Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("https://www.youtube.com/watch?v=…")},label={Text("Lien de la vidéo")})
         OutlinedTextField(value=manualVideoTitle,onValueChange={manualVideoTitle=it},modifier=Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("Facultatif si le titre est détecté automatiquement")},label={Text("Titre personnalisé")})
         Button(onClick={
@@ -598,7 +601,7 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
         if(manualVideoMessage.isNotBlank()) Text(manualVideoMessage,color=if(manualVideoMessage.contains("invalide")) Color(0xFFFF8A80) else Green,style=MaterialTheme.typography.labelSmall)
         Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(6.dp)) {
             Button(onClick={createPlaylistDialog=true}, modifier=Modifier.weight(1f)) { Text("+ Playlist") }
-            OutlinedButton(onClick={managePlaylistsDialog=true}, enabled=playlistNames.isNotEmpty()) { Text("Gérer") }
+            OutlinedButton(onClick={managePlaylistsDialog=true}) { Text("Gérer ("+playlistNames.size+")") }
             OutlinedButton(onClick={manageFoldersDialog=true}) { Text("Catégories") }
             OutlinedButton(onClick={queueDialog=true}) { Text("File · ${videoQueueOrder.size}") }
         }
