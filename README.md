@@ -180,3 +180,5 @@ Correction du gestionnaire de barre inférieure : aucun module Leaf n'est lancé
 - Détection des doublons dans toute la bibliothèque, même lorsqu'une vidéo est enregistrée dans une autre chaîne.
 - Bilan de l'import : vidéos ajoutées, doublons ignorés et liens invalides.
 - Import non destructif : les vidéos déjà enregistrées ne sont pas remplacées.
+
+Build de validation 0.15.0 : compilation Android et publication de l'APK via GitHub Actions.
