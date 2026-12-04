@@ -36,5 +36,6 @@ fun buildLeafYoutubeBackup(context:Context,channels:List<Channel>,categories:Lis
         .put("videoHistoryTimestamps",runCatching{JSONObject(prefs.getString("video_history_timestamps","{}")?:"{}")}.getOrDefault(JSONObject()))
         .put("videoWatchStatuses",runCatching{JSONObject(prefs.getString("video_watch_statuses","{}")?:"{}")}.getOrDefault(JSONObject()))
         .put("videoQueue",setArray("video_queue"))
+        .put("videoQueueOrder",JSONArray(LeafQueueStore.read(prefs)))
         .toString(2)
 }
