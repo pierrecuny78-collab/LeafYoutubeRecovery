@@ -552,21 +552,24 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
         TextButton(onClick=back) { Text("← Retour aux chaînes") }
         Text("Bibliothèque vidéo",style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)
         Text("${allVideos.size} vidéos · ${watchingCount} en cours · ${finishedCount} terminées",color=Color.LightGray)
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
-            OutlinedTextField(value=manualVideoUrl,onValueChange={manualVideoUrl=it;manualVideoMessage=""},modifier=Modifier.weight(1f),singleLine=true,placeholder={Text("Coller un lien YouTube")},label={Text("Ajouter une vidéo")})
-            Button(onClick={
-                val id=extractYouTubeVideoId(manualVideoUrl.trim())
-                if(id==null) manualVideoMessage="Lien YouTube invalide." else {
-                    val next=historyVideoIds+id
-                    val times=JSONObject(historyTimestamps.toString()).put(id,System.currentTimeMillis())
-                    historyVideoIds=next
-                    historyTimestamps=times
-                    videoPrefs.edit().putStringSet("video_history",next).putString("video_history_timestamps",times.toString()).apply()
-                    manualVideoUrl=""
-                    manualVideoMessage="Vidéo ajoutée à la bibliothèque."
-                }
-            },enabled=manualVideoUrl.isNotBlank()) { Text("Ajouter") }
-        }
+        Text("Ajoute une vidéo en collant son lien YouTube. Elle sera enregistrée ici, même si tu ne l’as pas encore regardée.",color=Color.LightGray,style=MaterialTheme.typography.bodySmall)
+        OutlinedTextField(value=manualVideoUrl,onValueChange={manualVideoUrl=it;manualVideoMessage=""},modifier=Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("https://www.youtube.com/watch?v=…")},label={Text("Lien de la vidéo")})
+        OutlinedTextField(value=manualVideoTitle,onValueChange={manualVideoTitle=it},modifier=Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("Facultatif si le titre est détecté automatiquement")},label={Text("Titre personnalisé")})
+        Button(onClick={
+            val id=extractYouTubeVideoId(manualVideoUrl.trim())
+            if(id==null) manualVideoMessage="Lien YouTube invalide. Colle un lien de vidéo, pas celui d’une chaîne." else {
+                val next=historyVideoIds+id
+                val times=JSONObject(historyTimestamps.toString()).put(id,System.currentTimeMillis())
+                historyVideoIds=next
+                historyTimestamps=times
+                val editor=videoPrefs.edit().putStringSet("video_history",next).putString("video_history_timestamps",times.toString())
+                if(manualVideoTitle.isNotBlank()) editor.putString("video_title_$id",manualVideoTitle.trim())
+                editor.apply()
+                manualVideoUrl=""
+                manualVideoTitle=""
+                manualVideoMessage="Vidéo ajoutée. Tu peux maintenant la lire, la classer ou ouvrir ses détails."
+            }
+        },enabled=manualVideoUrl.isNotBlank(),modifier=Modifier.fillMaxWidth()) { Text("＋ Ajouter à ma bibliothèque") }
         if(manualVideoMessage.isNotBlank()) Text(manualVideoMessage,color=if(manualVideoMessage.contains("invalide")) Color(0xFFFF8A80) else Green,style=MaterialTheme.typography.labelSmall)
         Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(6.dp)) {
             Button(onClick={createPlaylistDialog=true}, modifier=Modifier.weight(1f)) { Text("+ Playlist") }
@@ -632,9 +635,8 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
                     Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=Panel)) {
                         Column(Modifier.fillMaxWidth().padding(18.dp),horizontalAlignment=androidx.compose.ui.Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(8.dp)) {
                             Text(if(allVideos.isEmpty()) "Ta bibliothèque est vide" else "Aucun résultat",fontWeight=FontWeight.Bold,color=Color.White)
-                            Text(if(allVideos.isEmpty()) "Ajoute des vidéos dans les fiches de chaînes ou ouvre une vidéo dans LeafPlayer : elle apparaîtra dans l’historique." else "Modifie la recherche ou réinitialise les filtres.",color=Color.LightGray)
-                            if(allVideos.isEmpty()) OutlinedButton(onClick=back) { Text("Voir mes chaînes") }
-                            else OutlinedButton(onClick={playlistFilter="Toutes";folderFilter="Toutes";quickFilter="Toutes";watchFilter="Tous les statuts";query=""}) { Text("Effacer les filtres") }
+                            Text(if(allVideos.isEmpty()) "Colle un lien YouTube dans « Lien de la vidéo » ci-dessus puis touche « Ajouter à ma bibliothèque ». Tu peux aussi ouvrir une vidéo dans LeafPlayer : elle sera ajoutée à l’historique." else "Modifie la recherche ou réinitialise les filtres.",color=Color.LightGray)
+                            if(allVideos.isNotEmpty()) OutlinedButton(onClick={playlistFilter="Toutes";folderFilter="Toutes";quickFilter="Toutes";watchFilter="Tous les statuts";query=""}) { Text("Effacer les filtres") }
                         }
                     }
                 }
