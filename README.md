@@ -181,3 +181,7 @@ Correction du gestionnaire de barre inférieure : aucun module Leaf n'est lancé
 - Migration automatique de l'ancienne file Set vers le nouveau stockage ordonné.
 - L'ancien champ `video_queue` reste synchronisé pour compatibilité.
 - Les sauvegardes JSON contiennent désormais `videoQueueOrder`; l'import fusionne la file existante avec l'ordre importé.
+
+- Ajout en masse de liens dans une fiche chaîne : validation des URL YouTube, détection des doublons et rapport des liens ignorés.
+- Nouveaux filtres intelligents « À reprendre » et « À voir » basés sur le statut de visionnage.
+- LeafPlayer propose des commandes précédente/suivante qui suivent l'ordre de LeafQueue.
