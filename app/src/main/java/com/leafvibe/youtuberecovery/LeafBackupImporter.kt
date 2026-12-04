@@ -32,8 +32,13 @@ object LeafBackupImporter {
             val bytes=runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
             if(bytes==null){skipped++;return@forEach}
             val digest=MessageDigest.getInstance("SHA-256").digest(bytes).joinToString(""){"%02x".format(it)}
-            if(!seen.add(digest)){skipped++;return@forEach}
+            if(digest in seen){skipped++;return@forEach}
             val name=uri.lastPathSegment.orEmpty().lowercase()
+            val before=payloads.size
+            fun addSupportedPayload(fileName:String,payload:ByteArray) {
+                val json=runCatching{JSONObject(payload.toString(Charsets.UTF_8).removePrefix("\uFEFF"))}.getOrNull()
+                if(json!=null && json.has("channels") && (json.optString("format").isBlank() || json.optString("format")=="LeafYoutubeRecovery")) payloads += fileName to payload else skipped++
+            }
             if(name.endsWith(".zip") || bytes.take(4).toByteArray().contentEquals(byteArrayOf(0x50,0x4b,0x03,0x04))) {
                 runCatching {
                     ZipInputStream(bytes.inputStream()).use { zip ->
@@ -42,13 +47,14 @@ object LeafBackupImporter {
                             if(!entry.isDirectory && entry.name.endsWith(".json",true)) {
                                 val out=ByteArrayOutputStream()
                                 zip.copyTo(out)
-                                payloads += entry.name to out.toByteArray()
+                                addSupportedPayload(entry.name,out.toByteArray())
                             }
                             zip.closeEntry()
                         }
                     }
                 }.onFailure { skipped++ }
-            } else payloads += (uri.lastPathSegment ?: "backup.json") to bytes
+            } else addSupportedPayload(uri.lastPathSegment ?: "backup.json",bytes)
+            if(payloads.size>before) seen.add(digest)
         }
         var filesRead=0
         var channelsAdded=0
@@ -74,7 +80,7 @@ object LeafBackupImporter {
 
         payloads.forEach { (_,bytes) ->
             val root=runCatching{JSONObject(bytes.toString(Charsets.UTF_8).removePrefix("\uFEFF"))}.getOrNull()
-            if(root==null || (!root.has("channels") && !root.has("format") && !root.has("sites") && !root.has("favorites"))) { skipped++;return@forEach }
+            if(root==null || !root.has("channels") || (root.optString("format").isNotBlank() && root.optString("format")!="LeafYoutubeRecovery")) { skipped++;return@forEach }
             filesRead++
             val array=root.optJSONArray("channels") ?: JSONArray()
             for(i in 0 until array.length()) {
