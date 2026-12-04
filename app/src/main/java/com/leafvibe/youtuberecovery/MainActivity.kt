@@ -792,6 +792,12 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
                 Text("Chapitres : ${if(chapters.isBlank()) "Aucun" else chapters}",style=MaterialTheme.typography.bodySmall)
                 Text("Liens : ${if(links.isBlank()) "Aucun" else links}",style=MaterialTheme.typography.bodySmall)
                 Text("Transcription : ${if(transcript.isBlank()) "Aucune" else transcript}",style=MaterialTheme.typography.bodySmall)
+                val transcriptFormat=videoPrefs.getString("transcript_format_$detailKey","txt").orEmpty()
+                Text(if(transcript.isBlank()) "Aucune transcription enregistrée" else "Transcription disponible · " + transcriptFormat.uppercase(),color=if(transcript.isBlank()) Color.LightGray else Green,style=MaterialTheme.typography.labelMedium)
+                if(transcript.isNotBlank()) TextButton(onClick={
+                    selectedVideoDetails=null
+                    context.startActivity(Intent(context,LeafTranscribeActivity::class.java).putExtra("video_url",detailVideo.url))
+                },modifier=Modifier.fillMaxWidth()) { Text("Ouvrir la transcription dans LeafTranscribe") }
                 Text("Traduction : ${if(translation.isBlank()) "Aucune" else translation}",style=MaterialTheme.typography.bodySmall)
                 Text("Résumé : ${if(summary.isBlank()) "Aucun" else summary}",style=MaterialTheme.typography.bodySmall)
                 Text("Sous-titres : ${if(subtitles.isBlank()) "Aucun" else subtitles}",style=MaterialTheme.typography.bodySmall)
