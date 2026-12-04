@@ -215,3 +215,11 @@ Correction du gestionnaire de barre inférieure : aucun module Leaf n'est lancé
 - Corrige l'import d'une playlist : une vidéo déjà présente dans une autre chaîne peut aussi être ajoutée à la chaîne de destination.
 - Chaque chaîne conserve son propre classement et sa propre fiche vidéo ; les doublons restent évités à l'intérieur de la chaîne cible.
 - Le bilan d'import précise maintenant le nombre de vidéos ajoutées à la chaîne sélectionnée.
+
+
+## Version 0.20.0 — Connexion Player et bibliothèque globale
+- Le sélecteur de catégorie lors de l'ajout d'une chaîne est un menu déroulant compact.
+- Les vidéos ouvertes directement dans LeafPlayer apparaissent aussi dans la bibliothèque globale, même sans fiche de chaîne.
+- Les vidéos issues de l'historique LeafPlayer peuvent être classées dans les catégories de la bibliothèque.
+- Les sauvegardes JSON incluent les catégories attribuées à ces vidéos et la sélection des modules Leaf visibles.
+- L'import fusionne ces données sans écraser les réglages et classements déjà présents.
