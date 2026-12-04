@@ -692,7 +692,10 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
                                 Text(video.folder,color=Color.LightGray,style=MaterialTheme.typography.labelSmall)
                                 if(quickTool!=null) TextButton(onClick={playTool(context,video.url,quickTool)}) { Text("Ouvrir "+quickTool.removePrefix("Leaf")) }
                             }
-                            Button(onClick={play(video.url)}) { Text("Lire") }
+                            Column(horizontalAlignment=androidx.compose.ui.Alignment.End) {
+                                Button(onClick={play(video.url)}) { Text("Lire") }
+                                TextButton(onClick={runCatching { context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(video.url))) }.onFailure { android.widget.Toast.makeText(context,"Impossible d'ouvrir YouTube.",android.widget.Toast.LENGTH_SHORT).show() }) { Text("YouTube ↗") }
+                            }
                         }
                         Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
                             TextButton(onClick={statusMenuExpanded=true}) { Text("Statut : ${watchStatuses.optString(videoKey, "À regarder")}") }
