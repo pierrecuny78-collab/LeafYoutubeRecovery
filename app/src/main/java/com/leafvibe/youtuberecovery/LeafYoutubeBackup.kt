@@ -30,6 +30,7 @@ fun buildLeafYoutubeBackup(context:Context,channels:List<Channel>,categories:Lis
         .put("videoCategories",runCatching{JSONArray(prefs.getString("video_categories","[]")?:"[]")}.getOrDefault(JSONArray()))
         .put("videoLibraryFolders",runCatching{JSONObject(prefs.getString("video_library_folders","{}")?:"{}")}.getOrDefault(JSONObject()))
         .put("homeTools",setArray("home_tools"))
+        .put("activeVideoTools",setArray("active_video_tools"))
         .put("channels",channelArray)
         .put("globalVideoPlaylists",runCatching{JSONObject(prefs.getString("global_video_playlists","{}")?:"{}")}.getOrDefault(JSONObject()))
         .put("videoTools",savedText)
