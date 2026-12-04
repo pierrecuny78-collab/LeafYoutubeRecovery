@@ -39,7 +39,13 @@ class LeafSearchActivity:Activity(){
      if(host.endsWith("youtube.com")||host=="youtu.be"){
       val id=uri.getQueryParameter("v") ?: if(host=="youtu.be")path.trim('/') else Regex("/(?:shorts|embed|live)/([^/?]+)").find(path)?.groupValues?.getOrNull(1)
       if(id!=null && id.matches(Regex("^[A-Za-z0-9_-]{11}$"))){
-       startActivity(Intent(this@LeafSearchActivity,LeafPlayerActivity::class.java).putExtra("video_url","https://www.youtube.com/watch?v=$id"))
+       val videoUrl="https://www.youtube.com/watch?v=$id"
+       if(intent.getBooleanExtra("pick_video",false)){
+        setResult(Activity.RESULT_OK,Intent().putExtra("selected_video_url",videoUrl).putExtra("selected_video_id",id).putExtra("selected_video_title",browser?.title.orEmpty().removeSuffix(" - YouTube")))
+        finish()
+       } else {
+        startActivity(Intent(this@LeafSearchActivity,LeafPlayerActivity::class.java).putExtra("video_url",videoUrl))
+       }
        return true
       }
       return false
