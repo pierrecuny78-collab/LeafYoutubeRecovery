@@ -423,13 +423,15 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
                 }
             }
         }
-        OutlinedButton(onClick={
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+            OutlinedButton(onClick={
                 favoriteVideoIds=videoPrefs.getStringSet("video_favorites",emptySet())?.toSet() ?: emptySet()
                 historyVideoIds=videoPrefs.getStringSet("video_history",emptySet())?.toSet() ?: emptySet()
+                videoQueueIds=videoPrefs.getStringSet("video_queue",emptySet())?.toSet() ?: emptySet()
                 historyTimestamps=runCatching { JSONObject(videoPrefs.getString("video_history_timestamps", "{}") ?: "{}") }.getOrDefault(JSONObject())
                 watchStatuses=runCatching { JSONObject(videoPrefs.getString("video_watch_statuses", "{}") ?: "{}") }.getOrDefault(JSONObject())
-            }) { Text("Actualiser") }
-            OutlinedButton(onClick={playlistFilter="Toutes";folderFilter="Toutes";quickFilter="Toutes";watchFilter="Tous les statuts";query=""}) { Text("Réinitialiser") }
+            },modifier=Modifier.weight(1f)) { Text("Actualiser") }
+            OutlinedButton(onClick={playlistFilter="Toutes";folderFilter="Toutes";quickFilter="Toutes";watchFilter="Tous les statuts";query="";sortMode="Chaîne A–Z"},modifier=Modifier.weight(1f)) { Text("Réinitialiser") }
         }
         OutlinedTextField(value=query,onValueChange={query=it},modifier=Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("Rechercher une vidéo ou une chaîne")},leadingIcon={Icon(Icons.Default.Search,null)})
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
