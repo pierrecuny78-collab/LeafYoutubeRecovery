@@ -502,7 +502,14 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
     // Deduplicate globally by YouTube video ID, not by URL spelling or channel.
     val channelVideos = rawChannelVideos.groupBy { video ->
         extractYouTubeVideoId(video.url)?.let { "yt:$it" } ?: "url:${video.url.trim().trimEnd('/')}"
-    }.values.map { copies -> copies.firstOrNull { it.folder != "À classer" } ?: copies.first() }
+    }.values.map { copies ->
+        // Keep one library card per video, but retain every channel association for display/search.
+        val primary = copies.firstOrNull { it.folder != "À classer" } ?: copies.first()
+        primary.copy(
+            channelName = copies.map { it.channelName }.filter { it.isNotBlank() }.distinct().joinToString(" · ").ifBlank { primary.channelName },
+            channelCategory = copies.map { it.channelCategory }.filter { it.isNotBlank() }.distinct().joinToString(" · ").ifBlank { primary.channelCategory }
+        )
+    }
     // LeafPlayer history must not add a second copy of a video already in a channel.
     val knownVideoIds = channelVideos.mapNotNull { extractYouTubeVideoId(it.url) }.toSet()
     val standaloneFolders = runCatching { JSONObject(videoPrefs.getString("video_library_folders","{}") ?: "{}") }.getOrDefault(JSONObject())
