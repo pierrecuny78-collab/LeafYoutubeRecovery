@@ -1,5 +1,13 @@
 name: Android APK
 on:
+  pull_request:
+    branches: [ main, master ]
+    paths:
+      - 'app/**'
+      - 'leaflibrary/**'
+      - '*.gradle.kts'
+      - 'gradle.properties'
+      - '.github/workflows/android.yml'
   push:
     branches: [ main, master ]
     paths:
