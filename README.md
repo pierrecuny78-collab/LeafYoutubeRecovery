@@ -1,4 +1,4 @@
-# LeafYoutubeRecovery 0.14.0
+# LeafYoutubeRecovery 0.15.0
 
 Application Android native de gestion de chaînes et de vidéos YouTube. Identité LeafColour : bleu nuit #0F1B2B et vert #22C55E.
 
@@ -171,3 +171,13 @@ Correction du gestionnaire de barre inférieure : aucun module Leaf n'est lancé
 - Actions des cartes regroupées : favoris, historique daté, classement par catégorie, file d'attente, playlists et outils.
 - Correction de l'action de classement : une vraie fenêtre de choix de catégorie remplace le menu sans ancrage.
 - LeafPlayer conserve son état lors du passage en paysage/plein écran grâce à la gestion des changements d'orientation.
+
+
+## Version 0.15.0 — LeafQueue ordonnée
+- Nouvelle file de lecture persistante, avec ordre explicite en JSON.
+- Ajout et retrait des vidéos depuis les cartes et depuis LeafPlayer.
+- Gestion dédiée de la file : déplacement haut/bas, lecture d'un élément, suppression individuelle et vidage complet.
+- Le filtre « File » respecte maintenant l'ordre enregistré.
+- Migration automatique de l'ancienne file Set vers le nouveau stockage ordonné.
+- L'ancien champ `video_queue` reste synchronisé pour compatibilité.
+- Les sauvegardes JSON contiennent désormais `videoQueueOrder`; l'import fusionne la file existante avec l'ordre importé.
