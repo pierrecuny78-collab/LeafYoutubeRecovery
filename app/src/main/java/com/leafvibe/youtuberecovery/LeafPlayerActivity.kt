@@ -230,6 +230,7 @@ class LeafPlayerActivity : Activity() {
             visibility = View.GONE
         }
         toolsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(6), 0, 0) }
+        toolsRow.addView(makeButton("⚙ Gérer") { showToolManager() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44)).apply { setMargins(dp(4), 0, dp(4), 0) })
         toolsScroll.addView(toolsRow)
         bottomPanel.addView(toolsScroll)
         bottomPanel.addView(TextView(this).apply {
@@ -278,6 +279,23 @@ class LeafPlayerActivity : Activity() {
     private fun saveTools() {
         getSharedPreferences("leaf_youtube_recovery", MODE_PRIVATE).edit()
             .putStringSet("active_video_tools", tools.toSet()).apply()
+    }
+
+    private fun showToolManager() {
+        val available = toolDescriptions.keys.toList()
+        val checked = available.map { it in tools }.toBooleanArray()
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Outils visibles dans LeafPlayer")
+            .setMultiChoiceItems(available.map { it.removePrefix("Leaf") }.toTypedArray(), checked) { _, which, isChecked ->
+                val name = available[which]
+                if (isChecked) tools.add(name) else tools.remove(name)
+            }
+            .setPositiveButton("Enregistrer") { _, _ ->
+                saveTools()
+                refreshTools()
+            }
+            .setNegativeButton("Annuler") { _, _ -> refreshTools() }
+            .show()
     }
 
     private fun showTool(name: String) {
