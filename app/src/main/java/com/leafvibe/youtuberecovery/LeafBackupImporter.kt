@@ -79,6 +79,7 @@ object LeafBackupImporter {
         val playlists=runCatching{JSONObject(prefs.getString("global_video_playlists","{}")?:"{}")}.getOrDefault(JSONObject())
         val standaloneFolders=runCatching{JSONObject(prefs.getString("video_library_folders","{}")?:"{}")}.getOrDefault(JSONObject())
         val homeTools=(prefs.getStringSet("home_tools",emptySet())?:emptySet()).toMutableSet()
+        val activeVideoTools=(prefs.getStringSet("active_video_tools",emptySet())?:emptySet()).toMutableSet()
 
         payloads.forEach { (_,bytes) ->
             val root=runCatching{JSONObject(bytes.toString(Charsets.UTF_8).removePrefix("\uFEFF"))}.getOrNull()
@@ -123,6 +124,7 @@ object LeafBackupImporter {
             root.optJSONObject("videoTools")?.let { incoming -> incoming.keys().forEach{k->if(!prefs.contains(k) && !importedToolValues.containsKey(k)) importedToolValues[k]=incoming.optString(k)} }
             root.optJSONObject("videoLibraryFolders")?.let{incoming->incoming.keys().forEach{k->if(!standaloneFolders.has(k))standaloneFolders.put(k,incoming.optString(k,"À classer"))}}
             root.optJSONArray("homeTools")?.let{a->for(i in 0 until a.length())a.optString(i).takeIf{it.isNotBlank()}?.let(homeTools::add)}
+            root.optJSONArray("activeVideoTools")?.let{a->activeVideoTools.clear();for(i in 0 until a.length())a.optString(i).takeIf{it.isNotBlank()}?.let(activeVideoTools::add)}
             val incomingPlaylists=root.optJSONObject("globalVideoPlaylists") ?: runCatching{JSONObject(root.optString("globalVideoPlaylists","{}"))}.getOrNull()
             incomingPlaylists?.keys()?.forEach { name ->
                 val all=mergeVideoLines(
@@ -147,6 +149,7 @@ object LeafBackupImporter {
             .putString("global_video_playlists",playlists.toString())
             .putString("video_library_folders",standaloneFolders.toString())
             .putStringSet("home_tools",homeTools)
+            .putStringSet("active_video_tools",activeVideoTools)
             .putStringSet("backup_import_sha256",seen)
             .also { editor -> importedToolValues.forEach { (key,value) -> editor.putString(key,value) } }
             .apply()
@@ -212,6 +215,8 @@ object LeafBackupImporter {
         val standaloneFolders=runCatching{JSONObject(prefs.getString("video_library_folders","{}")?:"{}")}.getOrDefault(JSONObject())
         root.optJSONObject("videoLibraryFolders")?.let{incoming->incoming.keys().forEach{k->if(!standaloneFolders.has(k))standaloneFolders.put(k,incoming.optString(k,"À classer"))}}
         val homeTools=(prefs.getStringSet("home_tools",emptySet())?:emptySet()).toMutableSet()
+        val activeVideoTools=(prefs.getStringSet("active_video_tools",emptySet())?:emptySet()).toMutableSet()
+        root.optJSONArray("activeVideoTools")?.let{a->activeVideoTools.clear();for(i in 0 until a.length())a.optString(i).takeIf{it.isNotBlank()}?.let(activeVideoTools::add)}
         root.optJSONArray("homeTools")?.let{a->for(i in 0 until a.length())a.optString(i).takeIf{it.isNotBlank()}?.let(homeTools::add)}
         root.optJSONObject("globalVideoPlaylists")?.let{incoming->incoming.keys().forEach{name->
             val urls=mergeVideoLines(
@@ -227,6 +232,7 @@ object LeafBackupImporter {
             .putString("global_video_playlists",playlists.toString())
             .putString("video_library_folders",standaloneFolders.toString())
             .putStringSet("home_tools",homeTools)
+            .putStringSet("active_video_tools",activeVideoTools)
         root.optJSONObject("videoTools")?.let{tools->
             val allowed=listOf("notes_","chapters_","links_","transcript_","translation_","summary_","subtitles_","vocabulary_","video_title_")
             tools.keys().forEach{k->if(allowed.any{k.startsWith(it)} && !prefs.contains(k))editor.putString(k,tools.optString(k))}
