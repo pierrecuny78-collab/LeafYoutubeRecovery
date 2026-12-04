@@ -164,7 +164,8 @@ object LeafBackupImporter {
                 mergedCount+=incoming.videos.lines().count{it.isNotBlank()}
             }
         }
-        val categories=(currentCategories+readArray(root.optJSONArray("categories")).toList()).filter{it.isNotBlank()}.distinct()
+        val incomingCategories=root.optJSONArray("categories")?.let{a->(0 until a.length()).map{a.optString(it)}}?:emptyList()
+        val categories=(currentCategories+incomingCategories).filter{it.isNotBlank()}.distinct()
         val videoCategories=linkedSetOf<String>().apply{
             readArray(prefs.getString("video_categories","[]")).let{for(i in 0 until it.length())it.optString(i).takeIf{v->v.isNotBlank()}?.let(::add)}
             root.optJSONArray("videoCategories")?.let{for(i in 0 until it.length())it.optString(i).takeIf{v->v.isNotBlank()}?.let(::add)}
