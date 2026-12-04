@@ -1,4 +1,4 @@
-# LeafYoutubeRecovery 0.14.0
+# LeafYoutubeRecovery 0.15.0
 
 Application Android native de gestion de chaînes et de vidéos YouTube. Identité LeafColour : bleu nuit #0F1B2B et vert #22C55E.
 
@@ -171,3 +171,12 @@ Correction du gestionnaire de barre inférieure : aucun module Leaf n'est lancé
 - Actions des cartes regroupées : favoris, historique daté, classement par catégorie, file d'attente, playlists et outils.
 - Correction de l'action de classement : une vraie fenêtre de choix de catégorie remplace le menu sans ancrage.
 - LeafPlayer conserve son état lors du passage en paysage/plein écran grâce à la gestion des changements d'orientation.
+
+
+## Version 0.15.0 — importation massive de vidéos
+- Ajout d'un importateur de plusieurs liens YouTube en une seule opération depuis la bibliothèque vidéo globale.
+- Choix de la chaîne de destination avant l'import.
+- Vérification des identifiants vidéo et normalisation des liens importés.
+- Détection des doublons dans toute la bibliothèque, même lorsqu'une vidéo est enregistrée dans une autre chaîne.
+- Bilan de l'import : vidéos ajoutées, doublons ignorés et liens invalides.
+- Import non destructif : les vidéos déjà enregistrées ne sont pas remplacées.
