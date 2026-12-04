@@ -211,6 +211,10 @@ object LeafBackupImporter {
         val statuses=runCatching{JSONObject(prefs.getString("video_watch_statuses","{}")?:"{}")}.getOrDefault(JSONObject())
         root.optJSONObject("videoWatchStatuses")?.let{incoming->incoming.keys().forEach{k->if(!statuses.has(k))statuses.put(k,incoming.optString(k))}}
         val playlists=runCatching{JSONObject(prefs.getString("global_video_playlists","{}")?:"{}")}.getOrDefault(JSONObject())
+        val standaloneFolders=runCatching{JSONObject(prefs.getString("video_library_folders","{}")?:"{}")}.getOrDefault(JSONObject())
+        root.optJSONObject("videoLibraryFolders")?.let{incoming->incoming.keys().forEach{k->if(!standaloneFolders.has(k))standaloneFolders.put(k,incoming.optString(k,"À classer"))}}
+        val homeTools=(prefs.getStringSet("home_tools",emptySet())?:emptySet()).toMutableSet()
+        root.optJSONArray("homeTools")?.let{a->for(i in 0 until a.length())a.optString(i).takeIf{it.isNotBlank()}?.let(homeTools::add)}
         root.optJSONObject("globalVideoPlaylists")?.let{incoming->incoming.keys().forEach{name->
             val urls=mergeVideoLines(
                 (0 until (playlists.optJSONArray(name)?.length()?:0)).map{playlists.optJSONArray(name)!!.optString(it)}.joinToString("\n"),
