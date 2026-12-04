@@ -13,6 +13,7 @@ import android.speech.SpeechRecognizer
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -35,6 +36,7 @@ class LeafTranscribeActivity : ComponentActivity() {
     private var statusText by mutableStateOf("Prêt à transcrire")
     private var isListening by mutableStateOf(false)
     private var speechRecognizer: SpeechRecognizer? = null
+    private lateinit var microphonePermissionLauncher: ActivityResultLauncher<String>
     private var selectedLanguage by mutableStateOf("fr-FR")
     private var searchText by mutableStateOf("")
     private var sourceFormat by mutableStateOf("txt")
@@ -45,6 +47,9 @@ class LeafTranscribeActivity : ComponentActivity() {
         videoUrl = intent.getStringExtra("video_url").orEmpty()
         storageKey = Regex("[A-Za-z0-9_-]{11}").find(videoUrl)?.value
             ?: videoUrl.hashCode().toString().replace("-", "m")
+        microphonePermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) startRecognition() else statusText = "Autorisation microphone refusée."
+        }
         transcript = prefs.getString("transcript_$storageKey", "").orEmpty()
         sourceFormat = prefs.getString("transcript_format_$storageKey", "txt").orEmpty()
         importedFileName = prefs.getString("transcript_source_$storageKey", "").orEmpty()
@@ -210,19 +215,10 @@ class LeafTranscribeActivity : ComponentActivity() {
             return
         }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 7411)
+            microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
             return
         }
         startRecognition()
-    }
-
-    @Deprecated("Deprecated in Android")
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 7411) {
-            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) startRecognition()
-            else statusText = "Autorisation microphone refusée."
-        }
     }
 
     private fun startRecognition() {
