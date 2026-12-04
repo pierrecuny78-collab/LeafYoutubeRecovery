@@ -209,3 +209,9 @@ Correction du gestionnaire de barre inférieure : aucun module Leaf n'est lancé
 - Les variantes youtu.be, watch, shorts, live et embed d'une même vidéo sont regroupées pendant la fusion des sauvegardes.
 - Les playlists globales évitent elles aussi de réinsérer la même vidéo sous une URL différente.
 - La première URL rencontrée est conservée ; les données existantes ne sont pas remplacées.
+
+
+## Version 0.19.0 — import de playlists par chaîne
+- Corrige l'import d'une playlist : une vidéo déjà présente dans une autre chaîne peut aussi être ajoutée à la chaîne de destination.
+- Chaque chaîne conserve son propre classement et sa propre fiche vidéo ; les doublons restent évités à l'intérieur de la chaîne cible.
+- Le bilan d'import précise maintenant le nombre de vidéos ajoutées à la chaîne sélectionnée.
