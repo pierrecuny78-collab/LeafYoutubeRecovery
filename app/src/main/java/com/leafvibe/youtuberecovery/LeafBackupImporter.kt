@@ -178,7 +178,7 @@ object LeafBackupImporter {
                     avatarUrl=old.avatarUrl.ifBlank{incoming.avatarUrl},
                     videoFolders=folders.toString()
                 )
-                mergedCount+=incoming.videos.lines().count{it.isNotBlank()}
+                mergedCount+=videoMerge.second
             }
         }
         val incomingCategories=root.optJSONArray("categories")?.let{a->(0 until a.length()).map{a.optString(it)}}?:emptyList()
