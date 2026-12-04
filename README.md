@@ -1,4 +1,4 @@
-# LeafYoutubeRecovery 0.16.0
+# LeafYoutubeRecovery 0.17.0
 
 Application Android native de gestion de chaînes et de vidéos YouTube. Identité LeafColour : bleu nuit #0F1B2B et vert #22C55E.
 
@@ -194,3 +194,11 @@ Correction du gestionnaire de barre inférieure : aucun module Leaf n'est lancé
 - Créer une playlist globale à partir des liens importés et afficher un bilan des liens valides, invalides et doublons.
 - Exporter chaque playlist au format texte (.txt), un lien par ligne.
 - L'import ne prétend pas extraire automatiquement les vidéos d'une playlist YouTube distante : il traite les liens fournis par l'utilisateur.
+
+
+## Version 0.17.0 — Contrôle des doublons
+- Analyse les identifiants YouTube pour repérer les vidéos enregistrées plusieurs fois dans une même chaîne, même si les URL diffèrent.
+- Présente les doublons avant toute action ; aucun nettoyage automatique à l'ouverture.
+- Nettoyage manuel et non destructif : conserve le premier lien et son classement.
+- Une vidéo présente dans plusieurs chaînes reste dans chacune d'elles afin de préserver les classements propres à chaque chaîne.
+- Les liens non reconnus comme URL YouTube ne sont pas supprimés par le contrôle.
