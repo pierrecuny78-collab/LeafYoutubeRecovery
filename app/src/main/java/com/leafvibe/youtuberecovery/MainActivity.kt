@@ -373,7 +373,9 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
     var showAdvancedFilters by remember { mutableStateOf(false) }
     var sortMode by remember { mutableStateOf("Chaîne A–Z") }
     var sortMenuExpanded by remember { mutableStateOf(false) }
-    var videoQueueIds by remember { mutableStateOf(videoPrefs.getStringSet("video_queue", emptySet())?.toSet() ?: emptySet()) }
+    var videoQueueOrder by remember { mutableStateOf(LeafQueueStore.read(videoPrefs)) }
+    val videoQueueIds = videoQueueOrder.toSet()
+    var queueDialog by remember { mutableStateOf(false) }
     val launchTool = initialTool?.takeIf { it in setOf("LeafTranscript","LeafTranslate","LeafSummary","LeafSubtitles","LeafChapters","LeafLinks","LeafVocabulary","LeafNotes") }
     var watchStatuses by remember { mutableStateOf(runCatching { JSONObject(videoPrefs.getString("video_watch_statuses", "{}") ?: "{}") }.getOrDefault(JSONObject())) }
     var favoriteVideoIds by remember { mutableStateOf(videoPrefs.getStringSet("video_favorites", emptySet())?.toSet() ?: emptySet()) }
@@ -420,7 +422,14 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
         (watchFilter=="Tous les statuts" || watchStatuses.optString(id, "À regarder")==watchFilter) &&
         (query.isBlank() || listOf(video.url,video.channelName,video.channelCategory,video.folder,videoPrefs.getString("notes_$id","").orEmpty(),videoPrefs.getString("chapters_$id","").orEmpty(),videoPrefs.getString("links_$id","").orEmpty(),videoPrefs.getString("transcript_$id","").orEmpty(),videoPrefs.getString("summary_$id","").orEmpty(),videoPrefs.getString("translation_$id","").orEmpty(),videoPrefs.getString("subtitles_$id","").orEmpty(),videoPrefs.getString("vocabulary_$id","").orEmpty(),videoPrefs.getString("video_title_$id","").orEmpty()).any{it.contains(query,true)})
     }
-    val shown = when(sortMode) { "Chaîne Z–A" -> filteredVideos.sortedByDescending{it.channelName.lowercase()}; "Catégorie" -> filteredVideos.sortedBy{it.folder.lowercase()}; "Lien A–Z" -> filteredVideos.sortedBy{it.url.lowercase()}; "Historique récent" -> filteredVideos.sortedByDescending{video->historyTimestamps.optLong(extractYouTubeVideoId(video.url) ?: video.url,0L)}; else -> filteredVideos.sortedBy{it.channelName.lowercase()} }
+    val shown = when {
+        quickFilter=="File" -> filteredVideos.sortedBy { videoQueueOrder.indexOf(extractYouTubeVideoId(it.url) ?: it.url).let { index -> if(index<0) Int.MAX_VALUE else index } }
+        sortMode=="Chaîne Z–A" -> filteredVideos.sortedByDescending{it.channelName.lowercase()}
+        sortMode=="Catégorie" -> filteredVideos.sortedBy{it.folder.lowercase()}
+        sortMode=="Lien A–Z" -> filteredVideos.sortedBy{it.url.lowercase()}
+        sortMode=="Historique récent" -> filteredVideos.sortedByDescending{video->historyTimestamps.optLong(extractYouTubeVideoId(video.url) ?: video.url,0L)}
+        else -> filteredVideos.sortedBy{it.channelName.lowercase()}
+    }
     val watchingCount = watchStatuses.keys().asSequence().count { watchStatuses.optString(it)=="En cours" }
     val finishedCount = watchStatuses.keys().asSequence().count { watchStatuses.optString(it)=="Terminé" }
     Column(Modifier.fillMaxSize().background(Navy).padding(16.dp)) {
@@ -431,6 +440,7 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
             Button(onClick={createPlaylistDialog=true}, modifier=Modifier.weight(1f)) { Text("+ Playlist") }
             OutlinedButton(onClick={managePlaylistsDialog=true}, enabled=playlistNames.isNotEmpty()) { Text("Gérer") }
             OutlinedButton(onClick={manageFoldersDialog=true}) { Text("Catégories") }
+            OutlinedButton(onClick={queueDialog=true}) { Text("File · ${videoQueueOrder.size}") }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(6.dp)) {
             OutlinedButton(onClick={showAdvancedFilters=!showAdvancedFilters},modifier=Modifier.weight(1f)){Text(if(showAdvancedFilters) "Masquer les filtres" else "Filtres avancés")}
@@ -445,7 +455,7 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
             OutlinedButton(onClick={
                 favoriteVideoIds=videoPrefs.getStringSet("video_favorites",emptySet())?.toSet() ?: emptySet()
                 historyVideoIds=videoPrefs.getStringSet("video_history",emptySet())?.toSet() ?: emptySet()
-                videoQueueIds=videoPrefs.getStringSet("video_queue",emptySet())?.toSet() ?: emptySet()
+                videoQueueOrder=LeafQueueStore.read(videoPrefs)
                 historyTimestamps=runCatching { JSONObject(videoPrefs.getString("video_history_timestamps", "{}") ?: "{}") }.getOrDefault(JSONObject())
                 watchStatuses=runCatching { JSONObject(videoPrefs.getString("video_watch_statuses", "{}") ?: "{}") }.getOrDefault(JSONObject())
             },modifier=Modifier.weight(1f)) { Text("Actualiser") }
@@ -537,10 +547,7 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
                                     })
                                     DropdownMenuItem(text={Text("Classer dans une catégorie")},onClick={selectedCategoryVideo=video;moreActionsExpanded=false})
                                     DropdownMenuItem(text={Text(if(videoKey in videoQueueIds) "Retirer de la file" else "Ajouter à la file")},onClick={
-                                        val next=videoQueueIds.toMutableSet()
-                                        if(videoKey in next) next.remove(videoKey) else next.add(videoKey)
-                                        videoQueueIds=next
-                                        videoPrefs.edit().putStringSet("video_queue",next).apply()
+                                        videoQueueOrder=if(videoKey in videoQueueIds) LeafQueueStore.remove(videoPrefs,videoKey) else LeafQueueStore.add(videoPrefs,videoKey)
                                         moreActionsExpanded=false
                                     })
                                     DropdownMenuItem(text={Text("Gérer les playlists")},onClick={playlistDialogVideo=video;moreActionsExpanded=false})
@@ -581,6 +588,33 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
             }
         }
     }
+    if(queueDialog) AlertDialog(
+        onDismissRequest={queueDialog=false},
+        title={Text("LeafQueue · ordre de lecture")},
+        text={Column(Modifier.heightIn(max=480.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+            Text("Les vidéos seront lues dans cet ordre. Tu peux déplacer chaque élément sans perdre ta file.")
+            val queuedVideos=videoQueueOrder.mapNotNull { id -> allVideos.firstOrNull { (extractYouTubeVideoId(it.url) ?: it.url)==id }?.let { id to it } }
+            if(queuedVideos.isEmpty()) Text("Ta file est vide. Ajoute des vidéos depuis le menu « Plus » de chaque carte.")
+            queuedVideos.forEachIndexed { index, pair ->
+                val (id,video)=pair
+                Card(colors=CardDefaults.cardColors(containerColor=Panel)) {
+                    Row(Modifier.fillMaxWidth().padding(8.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+                        Text("${index+1}.",color=Green,fontWeight=FontWeight.Bold)
+                        Column(Modifier.weight(1f).padding(horizontal=8.dp)) {
+                            Text(videoPrefs.getString("video_title_$id","").orEmpty().ifBlank { video.channelName },maxLines=2,fontWeight=FontWeight.SemiBold)
+                            Text(video.channelName,color=Color.LightGray,style=MaterialTheme.typography.labelSmall)
+                        }
+                        TextButton(enabled=index>0,onClick={videoQueueOrder=LeafQueueStore.move(videoPrefs,id,-1)}) { Text("↑") }
+                        TextButton(enabled=index<queuedVideos.lastIndex,onClick={videoQueueOrder=LeafQueueStore.move(videoPrefs,id,1)}) { Text("↓") }
+                        TextButton(onClick={videoQueueOrder=LeafQueueStore.remove(videoPrefs,id)}) { Text("×") }
+                        TextButton(onClick={queueDialog=false;play(video.url)}) { Text("Lire") }
+                    }
+                }
+            }
+        }},
+        confirmButton={TextButton(onClick={queueDialog=false}){Text("Fermer")}},
+        dismissButton={TextButton(onClick={videoQueueOrder=emptyList();LeafQueueStore.clear(videoPrefs)}){Text("Vider la file")}}
+    )
     selectedCategoryVideo?.let { target ->
         AlertDialog(
             onDismissRequest={selectedCategoryVideo=null},
