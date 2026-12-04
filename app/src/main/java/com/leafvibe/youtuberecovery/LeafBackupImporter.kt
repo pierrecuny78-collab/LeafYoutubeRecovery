@@ -133,6 +133,75 @@ object LeafBackupImporter {
         return LeafBackupImportResult(filesRead,skipped,channelsAdded,videosMerged,message,decoded,categorySet.toList())
     }
 
+    fun importJson(context:Context,jsonText:String,currentChannels:List<Channel>,currentCategories:List<String>):LeafBackupImportResult {
+        val root=JSONObject(jsonText.trim().removePrefix("\uFEFF"))
+        require(root.optString("format")=="LeafYoutubeRecovery" && root.has("channels")) { "Ce fichier n’est pas une sauvegarde LeafYoutubeRecovery." }
+        val prefs=context.getSharedPreferences("leaf_youtube_recovery",Context.MODE_PRIVATE)
+        fun key(c:Channel)=c.url.trim().lowercase().ifBlank{c.id.ifBlank{c.name.trim().lowercase()}}
+        val merged=linkedMapOf<String,Channel>()
+        currentChannels.forEach{merged[key(it)]=it}
+        var added=0
+        var mergedCount=0
+        val array=root.optJSONArray("channels") ?: JSONArray()
+        for(i in 0 until array.length()) {
+            val o=array.optJSONObject(i) ?: continue
+            val incoming=Channel(o.optString("id").ifBlank{System.currentTimeMillis().toString()+i},o.optString("name"),o.optString("url"),o.optString("category","Non classées"),o.optString("notes"),o.optString("videos"),o.optString("playlists"),o.optBoolean("favorite"),o.optString("collection"),o.optString("description"),o.optString("videoFolders","{}"),o.optString("avatarUrl"),o.optString("socialLinks"))
+            val k=key(incoming)
+            val old=merged[k]
+            if(old==null){merged[k]=incoming;added++}else{
+                fun combine(a:String,b:String)= (a.lines()+b.lines()).map{it.trim()}.filter{it.isNotBlank()}.distinct().joinToString("\n")
+                val folders=runCatching{JSONObject(old.videoFolders)}.getOrDefault(JSONObject())
+                runCatching{JSONObject(incoming.videoFolders)}.getOrDefault(JSONObject()).keys().forEach{if(!folders.has(it))folders.put(it,runCatching{JSONObject(incoming.videoFolders).optString(it)}.getOrDefault("À classer"))}
+                merged[k]=old.copy(
+                    notes=combine(old.notes,incoming.notes),videos=combine(old.videos,incoming.videos),
+                    playlists=combine(old.playlists,incoming.playlists),socialLinks=combine(old.socialLinks,incoming.socialLinks),
+                    favorite=old.favorite||incoming.favorite,
+                    collection=old.collection.ifBlank{incoming.collection},
+                    description=old.description.ifBlank{incoming.description},
+                    avatarUrl=old.avatarUrl.ifBlank{incoming.avatarUrl},
+                    videoFolders=folders.toString()
+                )
+                mergedCount+=incoming.videos.lines().count{it.isNotBlank()}
+            }
+        }
+        val categories=(currentCategories+readArray(root.optJSONArray("categories")).toList()).filter{it.isNotBlank()}.distinct()
+        val videoCategories=linkedSetOf<String>().apply{
+            readArray(prefs.getString("video_categories","[]")).let{for(i in 0 until it.length())it.optString(i).takeIf{v->v.isNotBlank()}?.let(::add)}
+            root.optJSONArray("videoCategories")?.let{for(i in 0 until it.length())it.optString(i).takeIf{v->v.isNotBlank()}?.let(::add)}
+            if(isEmpty())addAll(listOf("À classer","À regarder","À revoir","Favoris","Tutoriels","Musique","Divertissement","Jeux vidéo","Autres"))
+            if(!contains("À classer"))add("À classer")
+        }
+        fun mergedSet(prefKey:String,jsonKey:String):Set<String> {
+            val values=(prefs.getStringSet(prefKey,emptySet())?:emptySet()).toMutableSet()
+            root.optJSONArray(jsonKey)?.let{for(i in 0 until it.length())it.optString(i).takeIf{v->v.isNotBlank()}?.let(values::add)}
+            return values
+        }
+        val favorites=mergedSet("video_favorites","videoFavorites")
+        val history=mergedSet("video_history","videoHistory")
+        val queue=mergedSet("video_queue","videoQueue")
+        val times=runCatching{JSONObject(prefs.getString("video_history_timestamps","{}")?:"{}")}.getOrDefault(JSONObject())
+        root.optJSONObject("videoHistoryTimestamps")?.let{incoming->incoming.keys().forEach{k->if(incoming.optLong(k)>times.optLong(k))times.put(k,incoming.optLong(k))}}
+        val statuses=runCatching{JSONObject(prefs.getString("video_watch_statuses","{}")?:"{}")}.getOrDefault(JSONObject())
+        root.optJSONObject("videoWatchStatuses")?.let{incoming->incoming.keys().forEach{k->if(!statuses.has(k))statuses.put(k,incoming.optString(k))}}
+        val playlists=runCatching{JSONObject(prefs.getString("global_video_playlists","{}")?:"{}")}.getOrDefault(JSONObject())
+        root.optJSONObject("globalVideoPlaylists")?.let{incoming->incoming.keys().forEach{name->
+            val urls=((0 until (playlists.optJSONArray(name)?.length()?:0)).map{playlists.optJSONArray(name)!!.optString(it)}+
+                (0 until (incoming.optJSONArray(name)?.length()?:0)).map{incoming.optJSONArray(name)!!.optString(it)}).filter{it.isNotBlank()}.distinct()
+            playlists.put(name,JSONArray(urls))
+        }}
+        val editor=prefs.edit().putString("video_categories",JSONArray(videoCategories.toList()).toString())
+            .putStringSet("video_favorites",favorites).putStringSet("video_history",history).putStringSet("video_queue",queue)
+            .putString("video_history_timestamps",times.toString()).putString("video_watch_statuses",statuses.toString())
+            .putString("global_video_playlists",playlists.toString())
+        root.optJSONObject("videoTools")?.let{tools->
+            val allowed=listOf("notes_","chapters_","links_","transcript_","translation_","summary_","subtitles_","vocabulary_","video_title_")
+            tools.keys().forEach{k->if(allowed.any{k.startsWith(it)} && !prefs.contains(k))editor.putString(k,tools.optString(k))}
+        }
+        editor.apply()
+        return LeafBackupImportResult(1,0,added,mergedCount,"Sauvegarde importée : $added nouvelle(s) chaîne(s), vidéos fusionnées et données associées conservées.",merged.values.toList(),categories)
+    }
+
+    private fun readArray(array:JSONArray?):JSONArray=array ?: JSONArray()
     private fun readArray(value:String?):JSONArray=runCatching{JSONArray(value?: "[]")}.getOrDefault(JSONArray())
     private fun channelKey(o:JSONObject):String {
         val url=o.optString("url").trim().lowercase()
