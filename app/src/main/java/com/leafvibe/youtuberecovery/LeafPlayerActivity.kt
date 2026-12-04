@@ -214,9 +214,7 @@ class LeafPlayerActivity : Activity() {
             Toast.makeText(this, if (currentVideoId in set) "Ajouté aux favoris" else "Retiré des favoris", Toast.LENGTH_SHORT).show()
         })
         actions.addView(makeButton("＋ File", 1f) {
-            val queue = (prefs.getStringSet("video_queue", emptySet()) ?: emptySet()).toMutableSet()
-            queue.add(currentVideoId)
-            prefs.edit().putStringSet("video_queue", queue).apply()
+            LeafQueueStore.add(prefs, currentVideoId)
             Toast.makeText(this, "Vidéo ajoutée à LeafQueue", Toast.LENGTH_SHORT).show()
         })
         actions.addView(makeButton("✓ Vue", 1f) {
