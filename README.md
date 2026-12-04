@@ -223,3 +223,14 @@ Correction du gestionnaire de barre inférieure : aucun module Leaf n'est lancé
 - Les vidéos issues de l'historique LeafPlayer peuvent être classées dans les catégories de la bibliothèque.
 - Les sauvegardes JSON incluent les catégories attribuées à ces vidéos et la sélection des modules Leaf visibles.
 - L'import fusionne ces données sans écraser les réglages et classements déjà présents.
+
+## Version 0.23.0 — LeafTranscribe et bibliothèque allégée
+
+- LeafTranscribe devient un espace de dictée vocale et d'édition de transcription, au lieu d'ouvrir un simple navigateur avec favoris.
+- Dictée via le service de reconnaissance vocale Android, avec affichage du texte partiel, ajout des phrases reconnues et sauvegarde automatique.
+- Choix de langue (français, anglais, espagnol), correction manuelle, copie et export TXT.
+- Les transcriptions sont enregistrées par identifiant de vidéo et réutilisées depuis la bibliothèque.
+- Depuis les fiches de chaînes, les huit outils vidéo sont regroupés dans un seul menu « Outils de cette vidéo ».
+- Le raccourci Transcription depuis une vidéo ouvre directement LeafTranscribe avec cette vidéo liée.
+- La bibliothèque globale conserve une fiche unique par vidéo tout en affichant les différentes chaînes et catégories associées.
+- Limite clairement indiquée : la dictée vocale utilise le microphone Android ; la récupération et la transcription automatique de la piste audio interne d'une vidéo YouTube nécessitent encore un moteur audio dédié. Le mode hors ligne dépend du service vocal installé.
