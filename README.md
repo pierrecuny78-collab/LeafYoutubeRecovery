@@ -1,4 +1,4 @@
-# LeafYoutubeRecovery 0.13.0
+# LeafYoutubeRecovery 0.14.0
 
 Application Android native de gestion de chaînes et de vidéos YouTube. Identité LeafColour : bleu nuit #0F1B2B et vert #22C55E.
 
@@ -161,3 +161,13 @@ Correction du gestionnaire de barre inférieure : aucun module Leaf n'est lancé
 - Correction de la compilation Kotlin du lecteur : couleur de fond explicitement nommée et boutons d'action correctement dimensionnés.
 - Bibliothèque vidéo simplifiée : les actions secondaires (favoris, historique, classement, file, playlists et outils par vidéo) sont regroupées dans un menu « Plus » pour éviter une rangée de boutons interminable.
 - Les catégories, playlists, statuts, favoris, historique, file d'attente et fiches vidéo existants sont conservés.
+
+
+## Version 0.14.0 — bibliothèque enrichie et sauvegarde simplifiée
+- Export JSON via le sélecteur Android « Enregistrer dans », pour choisir l'emplacement et le nom du fichier.
+- Import JSON collé et import de fichiers JSON/ZIP fusionnent les chaînes et vidéos sans supprimer les éléments déjà présents.
+- Validation du format avant de marquer un fichier comme déjà importé ; un fichier invalide peut être retenté après correction.
+- Les cartes vidéo affichent le titre YouTube récupéré via oEmbed lorsque le service le permet ; le titre est mis en cache localement.
+- Actions des cartes regroupées : favoris, historique daté, classement par catégorie, file d'attente, playlists et outils.
+- Correction de l'action de classement : une vraie fenêtre de choix de catégorie remplace le menu sans ancrage.
+- LeafPlayer conserve son état lors du passage en paysage/plein écran grâce à la gestion des changements d'orientation.
