@@ -87,13 +87,18 @@ object LeafBackupImporter {
                 val incoming=array.optJSONObject(i) ?: continue
                 val key=channelKey(incoming)
                 val old=channelByKey[key]
-                if(old==null) { channelByKey[key]=JSONObject(incoming.toString());channelsAdded++ }
-                else {
+                val videoMerge=mergeVideoLines(old?.optString("videos").orEmpty(),incoming.optString("videos"))
+                if(old==null) {
+                    val fresh=JSONObject(incoming.toString()).put("videos",videoMerge.first)
+                    channelByKey[key]=fresh
+                    channelsAdded++
+                } else {
                     val merged=JSONObject(old.toString())
-                    listOf("videos","playlists","socialLinks","notes").forEach { field ->
+                    listOf("playlists","socialLinks","notes").forEach { field ->
                         val values=(old.optString(field).lines()+incoming.optString(field).lines()).map{it.trim()}.filter{it.isNotBlank()}.distinct()
                         if(values.isNotEmpty()) merged.put(field,values.joinToString("\n"))
                     }
+                    merged.put("videos",videoMerge.first)
                     listOf("description","avatarUrl","collection").forEach { field -> if(merged.optString(field).isBlank() && incoming.optString(field).isNotBlank()) merged.put(field,incoming.optString(field)) }
                     if(incoming.optBoolean("favorite")) merged.put("favorite",true)
                     val oldFolders=runCatching{JSONObject(old.optString("videoFolders","{}"))}.getOrDefault(JSONObject())
@@ -102,7 +107,7 @@ object LeafBackupImporter {
                     merged.put("videoFolders",oldFolders.toString())
                     channelByKey[key]=merged
                 }
-                videosMerged += incoming.optString("videos").lines().count{it.isNotBlank()}
+                videosMerged += videoMerge.second
             }
             root.optJSONArray("categories")?.let { a -> for(i in 0 until a.length()) a.optString(i).takeIf{it.isNotBlank()}?.let(categorySet::add) }
             root.optJSONArray("videoCategories")?.let { a -> for(i in 0 until a.length()) a.optString(i).takeIf{it.isNotBlank()}?.let(videoCategorySet::add) }
@@ -116,8 +121,10 @@ object LeafBackupImporter {
             root.optJSONObject("videoTools")?.let { incoming -> incoming.keys().forEach{k->if(!prefs.contains(k) && !importedToolValues.containsKey(k)) importedToolValues[k]=incoming.optString(k)} }
             val incomingPlaylists=root.optJSONObject("globalVideoPlaylists") ?: runCatching{JSONObject(root.optString("globalVideoPlaylists","{}"))}.getOrNull()
             incomingPlaylists?.keys()?.forEach { name ->
-                val all=((playlists.optJSONArray(name)?.let{a->(0 until a.length()).map{a.optString(it)}}?:emptyList())+
-                    (incomingPlaylists.optJSONArray(name)?.let{a->(0 until a.length()).map{a.optString(it)}}?:emptyList())).filter{it.isNotBlank()}.distinct()
+                val all=mergeVideoLines(
+                    (playlists.optJSONArray(name)?.let{a->(0 until a.length()).map{a.optString(it)}.joinToString("\n")}?: ""),
+                    (incomingPlaylists.optJSONArray(name)?.let{a->(0 until a.length()).map{a.optString(it)}.joinToString("\n")}?: "")
+                ).first.lines().filter{it.isNotBlank()}
                 playlists.put(name,JSONArray(all))
             }
         }
@@ -157,12 +164,13 @@ object LeafBackupImporter {
             val incoming=Channel(o.optString("id").ifBlank{System.currentTimeMillis().toString()+i},o.optString("name"),o.optString("url"),o.optString("category","Non classées"),o.optString("notes"),o.optString("videos"),o.optString("playlists"),o.optBoolean("favorite"),o.optString("collection"),o.optString("description"),o.optString("videoFolders","{}"),o.optString("avatarUrl"),o.optString("socialLinks"))
             val k=key(incoming)
             val old=merged[k]
-            if(old==null){merged[k]=incoming;added++}else{
+            if(old==null){merged[k]=incoming.copy(videos=mergeVideoLines("",incoming.videos).first);added++}else{
                 fun combine(a:String,b:String)= (a.lines()+b.lines()).map{it.trim()}.filter{it.isNotBlank()}.distinct().joinToString("\n")
+                val videoMerge=mergeVideoLines(old.videos,incoming.videos)
                 val folders=runCatching{JSONObject(old.videoFolders)}.getOrDefault(JSONObject())
                 runCatching{JSONObject(incoming.videoFolders)}.getOrDefault(JSONObject()).keys().forEach{if(!folders.has(it))folders.put(it,runCatching{JSONObject(incoming.videoFolders).optString(it)}.getOrDefault("À classer"))}
                 merged[k]=old.copy(
-                    notes=combine(old.notes,incoming.notes),videos=combine(old.videos,incoming.videos),
+                    notes=combine(old.notes,incoming.notes),videos=videoMerge.first,
                     playlists=combine(old.playlists,incoming.playlists),socialLinks=combine(old.socialLinks,incoming.socialLinks),
                     favorite=old.favorite||incoming.favorite,
                     collection=old.collection.ifBlank{incoming.collection},
@@ -196,8 +204,10 @@ object LeafBackupImporter {
         root.optJSONObject("videoWatchStatuses")?.let{incoming->incoming.keys().forEach{k->if(!statuses.has(k))statuses.put(k,incoming.optString(k))}}
         val playlists=runCatching{JSONObject(prefs.getString("global_video_playlists","{}")?:"{}")}.getOrDefault(JSONObject())
         root.optJSONObject("globalVideoPlaylists")?.let{incoming->incoming.keys().forEach{name->
-            val urls=((0 until (playlists.optJSONArray(name)?.length()?:0)).map{playlists.optJSONArray(name)!!.optString(it)}+
-                (0 until (incoming.optJSONArray(name)?.length()?:0)).map{incoming.optJSONArray(name)!!.optString(it)}).filter{it.isNotBlank()}.distinct()
+            val urls=mergeVideoLines(
+                (0 until (playlists.optJSONArray(name)?.length()?:0)).map{playlists.optJSONArray(name)!!.optString(it)}.joinToString("\n"),
+                (0 until (incoming.optJSONArray(name)?.length()?:0)).map{incoming.optJSONArray(name)!!.optString(it)}.joinToString("\n")
+            ).first.lines().filter{it.isNotBlank()}
             playlists.put(name,JSONArray(urls))
         }}
         val editor=prefs.edit().putString("video_categories",JSONArray(videoCategories.toList()).toString())
@@ -211,6 +221,33 @@ object LeafBackupImporter {
         }
         editor.apply()
         return LeafBackupImportResult(1,0,added,mergedCount,"Sauvegarde importée : $added nouvelle(s) chaîne(s), vidéos fusionnées et données associées conservées.",merged.values.toList(),categories)
+    }
+
+
+    /** Keep the first URL for each YouTube video ID, even when URL formats differ. */
+    private fun mergeVideoLines(existing:String,incoming:String):Pair<String,Int> {
+        val seen=linkedSetOf<String>()
+        val kept=mutableListOf<String>()
+        var added=0
+        (existing.lines()+incoming.lines()).map{it.trim()}.filter{it.isNotBlank()}.forEach { url ->
+            val key=videoIdentityKey(url)
+            if(seen.add(key)) { kept.add(url); if(url in incoming.lines().map{it.trim()}) added++ }
+        }
+        return kept.joinToString("\n") to added
+    }
+
+    private fun videoIdentityKey(raw:String):String {
+        val value=raw.trim()
+        if(value.matches(Regex("^[A-Za-z0-9_-]{11}$"))) return "yt:$value"
+        val uri=runCatching{android.net.Uri.parse(if(value.startsWith("http://",true)||value.startsWith("https://",true)) value else "https://$value")}.getOrNull()
+        val host=uri?.host.orEmpty().lowercase()
+        val path=uri?.path.orEmpty().trim('/').split('/').filter{it.isNotBlank()}
+        val id=when {
+            host=="youtu.be" || host.endsWith(".youtu.be") -> path.firstOrNull()
+            path.firstOrNull() in setOf("embed","shorts","live","v") -> path.getOrNull(1)
+            else -> uri?.getQueryParameter("v")
+        }?.takeIf{it.matches(Regex("^[A-Za-z0-9_-]{11}$"))}
+        return id?.let{"yt:$it"} ?: "url:"+value.trimEnd('/').lowercase()
     }
 
     private fun readArray(array:JSONArray?):JSONArray=array ?: JSONArray()
