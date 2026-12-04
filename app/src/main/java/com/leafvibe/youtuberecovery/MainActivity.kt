@@ -446,6 +446,7 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
     val videoPrefs = context.getSharedPreferences("leaf_youtube_recovery", Context.MODE_PRIVATE)
     var query by remember { mutableStateOf("") }
     var manualVideoUrl by remember { mutableStateOf("") }
+    var manualVideoTitle by remember { mutableStateOf("") }
     var manualVideoMessage by remember { mutableStateOf("") }
     var folderFilter by remember { mutableStateOf("Toutes") }
     var quickFilter by remember { mutableStateOf("Toutes") }
@@ -463,6 +464,25 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
     var historyTimestamps by remember { mutableStateOf(runCatching { JSONObject(videoPrefs.getString("video_history_timestamps", "{}") ?: "{}") }.getOrDefault(JSONObject())) }
     var selectedVideoDetails by remember { mutableStateOf<LibraryVideo?>(null) }
     var selectedCategoryVideo by remember { mutableStateOf<LibraryVideo?>(null) }
+    val youtubePickLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if(result.resultCode == android.app.Activity.RESULT_OK) {
+            val data=result.data
+            val id=data?.getStringExtra("selected_video_id").orEmpty()
+            val url=data?.getStringExtra("selected_video_url").orEmpty()
+            val title=data?.getStringExtra("selected_video_title").orEmpty()
+            if(id.isNotBlank() && url.isNotBlank()) {
+                val next=historyVideoIds+id
+                val times=JSONObject(historyTimestamps.toString()).put(id,System.currentTimeMillis())
+                historyVideoIds=next
+                historyTimestamps=times
+                val editor=videoPrefs.edit().putStringSet("video_history",next).putString("video_history_timestamps",times.toString())
+                if(title.isNotBlank()) editor.putString("video_title_$id",title)
+                editor.apply()
+                selectedCategoryVideo=LibraryVideo("","YouTube","Recherche",url,"À classer")
+                manualVideoMessage="Vidéo sélectionnée. Choisis maintenant sa catégorie."
+            }
+        }
+    }
     var globalPlaylists by remember { mutableStateOf(runCatching { JSONObject(context.getSharedPreferences("leaf_youtube_recovery", Context.MODE_PRIVATE).getString("global_video_playlists", "{}") ?: "{}") }.getOrDefault(JSONObject())) }
     var playlistDialogVideo by remember { mutableStateOf<LibraryVideo?>(null) }
     var createPlaylistDialog by remember { mutableStateOf(false) }
@@ -552,6 +572,11 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
         TextButton(onClick=back) { Text("← Retour aux chaînes") }
         Text("Bibliothèque vidéo",style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)
         Text("${allVideos.size} vidéos · ${watchingCount} en cours · ${finishedCount} terminées",color=Color.LightGray)
+        Button(onClick={youtubePickLauncher.launch(Intent(context,LeafSearchActivity::class.java).putExtra("pick_video",true))},modifier=Modifier.fillMaxWidth()) {
+            Icon(Icons.Default.Search,contentDescription=null)
+            Spacer(Modifier.width(8.dp))
+            Text("Rechercher une vidéo sur YouTube et l'enregistrer")
+        }
         Text("Ajoute une vidéo en collant son lien YouTube. Elle sera enregistrée ici, même si tu ne l’as pas encore regardée.",color=Color.LightGray,style=MaterialTheme.typography.bodySmall)
         OutlinedTextField(value=manualVideoUrl,onValueChange={manualVideoUrl=it;manualVideoMessage=""},modifier=Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("https://www.youtube.com/watch?v=…")},label={Text("Lien de la vidéo")})
         OutlinedTextField(value=manualVideoTitle,onValueChange={manualVideoTitle=it},modifier=Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("Facultatif si le titre est détecté automatiquement")},label={Text("Titre personnalisé")})
