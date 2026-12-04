@@ -30,7 +30,7 @@ import org.json.JSONObject
  * requests are handled through WebChromeClient custom-view callbacks.
  */
 class LeafPlayerActivity : Activity() {
-    private val background = Color.rgb(107, 73, 53) // LeafColour · brun
+    private val backgroundColor = Color.rgb(107, 73, 53) // LeafColour · brun
     private val panel = Color.argb(226, 32, 107, 77) // LeafColour · vert
     private val green = Color.rgb(197, 164, 109) // LeafColour · or
     private val cream = Color.rgb(220, 203, 177) // LeafColour · sable
@@ -89,7 +89,7 @@ class LeafPlayerActivity : Activity() {
                 .putString("video_history_timestamps", historyTimes.toString()).apply()
         }
 
-        root = FrameLayout(this).apply { setBackgroundColor(background) }
+        root = FrameLayout(this).apply { setBackgroundColor(backgroundColor) }
         player = WebView(this).apply {
             setBackgroundColor(Color.BLACK)
             settings.javaScriptEnabled = true
@@ -147,6 +147,8 @@ class LeafPlayerActivity : Activity() {
 
         buildOverlay(prefs)
         setContentView(root)
+        // Start with the video unobstructed; the floating control reopens Leaf actions.
+        setControlsVisible(false)
 
         if (videoId != null) {
             val html = """
@@ -202,27 +204,27 @@ class LeafPlayerActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        actions.addView(makeButton(if ((prefs.getStringSet("video_favorites", emptySet()) ?: emptySet()).contains(currentVideoId)) "★ Favori" else "☆ Favori") {
+        actions.addView(makeButton(if ((prefs.getStringSet("video_favorites", emptySet()) ?: emptySet()).contains(currentVideoId)) "★ Favori" else "☆ Favori", 1f) {
             val set = (prefs.getStringSet("video_favorites", emptySet()) ?: emptySet()).toMutableSet()
             if (!set.add(currentVideoId)) set.remove(currentVideoId)
             prefs.edit().putStringSet("video_favorites", set).apply()
             Toast.makeText(this, if (currentVideoId in set) "Ajouté aux favoris" else "Retiré des favoris", Toast.LENGTH_SHORT).show()
-        }, 1f)
-        actions.addView(makeButton("＋ File") {
+        })
+        actions.addView(makeButton("＋ File", 1f) {
             val queue = (prefs.getStringSet("video_queue", emptySet()) ?: emptySet()).toMutableSet()
             queue.add(currentVideoId)
             prefs.edit().putStringSet("video_queue", queue).apply()
             Toast.makeText(this, "Vidéo ajoutée à LeafQueue", Toast.LENGTH_SHORT).show()
-        }, 1f)
-        actions.addView(makeButton("✓ Vue") {
+        })
+        actions.addView(makeButton("✓ Vue", 1f) {
             val statuses = runCatching { JSONObject(prefs.getString("video_watch_statuses", "{}") ?: "{}") }.getOrDefault(JSONObject())
             statuses.put(currentVideoId, "Terminé")
             prefs.edit().putString("video_watch_statuses", statuses.toString()).apply()
             Toast.makeText(this, "Vidéo marquée comme terminée", Toast.LENGTH_SHORT).show()
-        }, 1f)
-        actions.addView(makeButton("Outils") {
+        })
+        actions.addView(makeButton("Outils", 1f) {
             toolsScroll.visibility = if (toolsScroll.visibility == View.VISIBLE) View.GONE else View.VISIBLE
-        }, 1f)
+        })
         bottomPanel.addView(actions)
 
         toolsScroll = HorizontalScrollView(this).apply {
