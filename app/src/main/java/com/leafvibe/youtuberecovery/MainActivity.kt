@@ -347,6 +347,8 @@ private data class LibraryVideo(val channelId:String,val channelName:String,val 
 
 @Composable
 private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Unit,back:()->Unit,play:(String)->Unit,openChannel:(String)->Unit,initialTool:String?=null) {
+    val context = LocalContext.current
+    val videoPrefs = context.getSharedPreferences("leaf_youtube_recovery", Context.MODE_PRIVATE)
     var query by remember { mutableStateOf("") }
     var folderFilter by remember { mutableStateOf("Toutes") }
     var quickFilter by remember { mutableStateOf("Toutes") }
@@ -355,8 +357,6 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
     var sortMode by remember { mutableStateOf("Chaîne A–Z") }
     var sortMenuExpanded by remember { mutableStateOf(false) }
     var videoQueueIds by remember { mutableStateOf(videoPrefs.getStringSet("video_queue", emptySet())?.toSet() ?: emptySet()) }
-    val context = LocalContext.current
-    val videoPrefs = context.getSharedPreferences("leaf_youtube_recovery", Context.MODE_PRIVATE)
     val launchTool = initialTool?.takeIf { it in setOf("LeafTranscript","LeafTranslate","LeafSummary","LeafSubtitles","LeafChapters","LeafLinks","LeafVocabulary","LeafNotes") }
     var watchStatuses by remember { mutableStateOf(runCatching { JSONObject(videoPrefs.getString("video_watch_statuses", "{}") ?: "{}") }.getOrDefault(JSONObject())) }
     var favoriteVideoIds by remember { mutableStateOf(videoPrefs.getStringSet("video_favorites", emptySet())?.toSet() ?: emptySet()) }
