@@ -30,10 +30,10 @@ import org.json.JSONObject
  * requests are handled through WebChromeClient custom-view callbacks.
  */
 class LeafPlayerActivity : Activity() {
-    private val background = Color.rgb(10, 14, 18)
-    private val panel = Color.argb(220, 15, 27, 43)
-    private val green = Color.rgb(34, 197, 94)
-    private val cream = Color.rgb(220, 203, 177)
+    private val background = Color.rgb(107, 73, 53) // LeafColour · brun
+    private val panel = Color.argb(226, 32, 107, 77) // LeafColour · vert
+    private val green = Color.rgb(197, 164, 109) // LeafColour · or
+    private val cream = Color.rgb(220, 203, 177) // LeafColour · sable
 
     private lateinit var root: FrameLayout
     private lateinit var player: WebView
