@@ -445,6 +445,8 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
     val context = LocalContext.current
     val videoPrefs = context.getSharedPreferences("leaf_youtube_recovery", Context.MODE_PRIVATE)
     var query by remember { mutableStateOf("") }
+    var manualVideoUrl by remember { mutableStateOf("") }
+    var manualVideoMessage by remember { mutableStateOf("") }
     var folderFilter by remember { mutableStateOf("Toutes") }
     var quickFilter by remember { mutableStateOf("Toutes") }
     var watchFilter by remember { mutableStateOf("Tous les statuts") }
@@ -550,6 +552,22 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
         TextButton(onClick=back) { Text("← Retour aux chaînes") }
         Text("Bibliothèque vidéo",style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)
         Text("${allVideos.size} vidéos · ${watchingCount} en cours · ${finishedCount} terminées",color=Color.LightGray)
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+            OutlinedTextField(value=manualVideoUrl,onValueChange={manualVideoUrl=it;manualVideoMessage=""},modifier=Modifier.weight(1f),singleLine=true,placeholder={Text("Coller un lien YouTube")},label={Text("Ajouter une vidéo")})
+            Button(onClick={
+                val id=extractYouTubeVideoId(manualVideoUrl.trim())
+                if(id==null) manualVideoMessage="Lien YouTube invalide." else {
+                    val next=historyVideoIds+id
+                    val times=JSONObject(historyTimestamps.toString()).put(id,System.currentTimeMillis())
+                    historyVideoIds=next
+                    historyTimestamps=times
+                    videoPrefs.edit().putStringSet("video_history",next).putString("video_history_timestamps",times.toString()).apply()
+                    manualVideoUrl=""
+                    manualVideoMessage="Vidéo ajoutée à la bibliothèque."
+                }
+            },enabled=manualVideoUrl.isNotBlank()) { Text("Ajouter") }
+        }
+        if(manualVideoMessage.isNotBlank()) Text(manualVideoMessage,color=if(manualVideoMessage.contains("invalide")) Color(0xFFFF8A80) else Green,style=MaterialTheme.typography.labelSmall)
         Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(6.dp)) {
             Button(onClick={createPlaylistDialog=true}, modifier=Modifier.weight(1f)) { Text("+ Playlist") }
             OutlinedButton(onClick={managePlaylistsDialog=true}, enabled=playlistNames.isNotEmpty()) { Text("Gérer") }
