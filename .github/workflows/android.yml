@@ -1,9 +1,18 @@
 name: Android APK
 on:
-  push:
+  pull_request:
     branches: [ main, master ]
     paths:
       - 'app/**'
+      - 'leaflibrary/**'
+      - '*.gradle.kts'
+      - 'gradle.properties'
+      - '.github/workflows/android.yml'
+  push:
+    branches: [ main, master, 'feature/**' ]
+    paths:
+      - 'app/**'
+      - 'leaflibrary/**'
       - '*.gradle.kts'
       - 'gradle.properties'
       - '.github/workflows/android.yml'
@@ -27,5 +36,5 @@ jobs:
         run: gradle :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: LeafYoutubeRecovery-0.9.6-debug
+          name: LeafYoutubeRecovery-0.20.0-debug
           path: app/build/outputs/apk/debug/app-debug.apk

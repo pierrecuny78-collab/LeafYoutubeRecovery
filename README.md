@@ -1,4 +1,4 @@
-# LeafYoutubeRecovery 0.9.0
+# LeafYoutubeRecovery 0.18.0
 
 Application Android native de gestion de chaînes et de vidéos YouTube. Identité LeafColour : bleu nuit #0F1B2B et vert #22C55E.
 
@@ -120,3 +120,106 @@ Application ID : `com.leafvibe.youtuberecovery`
 - Normalisation des URL de chaînes et refus des doublons exacts.
 - Recherche étendue aux descriptions et notes des chaînes.
 - Les liens non reconnus affichent une explication au lieu d'enregistrer une fiche inutilisable.
+
+
+## Version 0.12.0 — Barre Leaf et sauvegardes groupées
+- Gestionnaire de barre inférieure enrichi : tous les modules Leaf connus sont listés, cochables/décochables, avec actions Tout cocher et Tout décocher.
+- Les sélections de la barre restent enregistrées localement dans les préférences de LeafYoutubeRecovery.
+- Import multiple de fichiers JSON via le sélecteur Android (plusieurs fichiers en une opération).
+- Import des archives ZIP contenant des fichiers JSON.
+- Déduplication des fichiers importés par empreinte SHA-256.
+- Fusion non destructive des chaînes, vidéos, catégories, favoris, historique, statuts, playlists, notes, transcriptions, traductions, résumés, sous-titres et autres outils vidéo.
+- Les données de chaque LeafLibrary restent isolées par identifiant de module ; le stockage SD reste sélectionnable via le fournisseur de documents Android.
+- Palette de l'interface harmonisée avec les couleurs LeafColour actuellement définies dans le projet.
+
+## Import groupé
+Depuis Accueil > Importer > Choisir plusieurs fichiers JSON / ZIP. Les fichiers déjà importés sont détectés et ignorés. Les archives ZIP sont parcourues à la recherche de fichiers JSON. L'import fusionne les données existantes ; il ne remplace pas les chaînes locales par des entrées importées portant la même URL.
+
+## Limites à connaître
+- Les modules tiers listés dans la barre sont des raccourcis/espaces d'intégration tant que leur APK ou leur écran spécialisé n'est pas connecté.
+- La lecture vidéo utilise le lecteur officiel YouTube intégré et nécessite Internet ; les vidéos dont l'intégration est interdite ne pourront pas être lues dans LeafPlayer.
+- L'import groupé prend en charge les sauvegardes JSON LeafYoutubeRecovery et les ZIP qui contiennent ces JSON ; il ne convertit pas automatiquement les formats JSON arbitraires d'autres applications.
+
+
+### 0.12.1
+Correction du gestionnaire de barre inférieure : aucun module Leaf n'est lancé lors de l'ouverture du panneau de personnalisation. La barre n'affiche que les modules cochés ; migration des installations existantes vers une sélection initiale minimale. Les applications installées sont détectées sans les démarrer.
+
+
+## Version 0.12.2 — Bibliothèque vidéo personnalisable
+- Catégories vidéo personnalisées : création, renommage et suppression depuis la bibliothèque globale.
+- Les catégories sont partagées entre les fiches de chaînes et la bibliothèque centrale.
+- Lorsqu'une catégorie est renommée, les vidéos déjà classées suivent automatiquement le nouveau nom.
+- Lorsqu'une catégorie est supprimée, ses vidéos reviennent dans « À classer » ; aucune vidéo n'est effacée.
+- Retrait individuel d'une vidéo de la bibliothèque, avec nettoyage de son classement, de ses favoris, de son historique, de son statut et de ses playlists.
+- Les catégories vidéo personnalisées sont incluses dans les sauvegardes JSON et fusionnées à l'import JSON/ZIP.
+- Les playlists, favoris, historique, statuts, notes, chapitres, liens, transcriptions, traductions, résumés, sous-titres et vocabulaire restent disponibles.
+
+
+## Version 0.13.0 — LeafPlayer plein écran et bibliothèque simplifiée
+- LeafPlayer démarre avec la vidéo dégagée sur toute la surface disponible, sans barres système Android ; un petit bouton flottant en bas permet de retrouver les commandes Leaf.
+- Le mode plein écran demandé par le lecteur YouTube reste pris en charge ; retour à l'orientation précédente à la fermeture.
+- Correction de la compilation Kotlin du lecteur : couleur de fond explicitement nommée et boutons d'action correctement dimensionnés.
+- Bibliothèque vidéo simplifiée : les actions secondaires (favoris, historique, classement, file, playlists et outils par vidéo) sont regroupées dans un menu « Plus » pour éviter une rangée de boutons interminable.
+- Les catégories, playlists, statuts, favoris, historique, file d'attente et fiches vidéo existants sont conservés.
+
+
+## Version 0.14.0 — bibliothèque enrichie et sauvegarde simplifiée
+- Export JSON via le sélecteur Android « Enregistrer dans », pour choisir l'emplacement et le nom du fichier.
+- Import JSON collé et import de fichiers JSON/ZIP fusionnent les chaînes et vidéos sans supprimer les éléments déjà présents.
+- Validation du format avant de marquer un fichier comme déjà importé ; un fichier invalide peut être retenté après correction.
+- Les cartes vidéo affichent le titre YouTube récupéré via oEmbed lorsque le service le permet ; le titre est mis en cache localement.
+- Actions des cartes regroupées : favoris, historique daté, classement par catégorie, file d'attente, playlists et outils.
+- Correction de l'action de classement : une vraie fenêtre de choix de catégorie remplace le menu sans ancrage.
+- LeafPlayer conserve son état lors du passage en paysage/plein écran grâce à la gestion des changements d'orientation.
+
+
+## Version 0.15.0 — LeafQueue ordonnée
+- Nouvelle file de lecture persistante, avec ordre explicite en JSON.
+- Ajout et retrait des vidéos depuis les cartes et depuis LeafPlayer.
+- Gestion dédiée de la file : déplacement haut/bas, lecture d'un élément, suppression individuelle et vidage complet.
+- Le filtre « File » respecte maintenant l'ordre enregistré.
+- Migration automatique de l'ancienne file Set vers le nouveau stockage ordonné.
+- L'ancien champ `video_queue` reste synchronisé pour compatibilité.
+- Les sauvegardes JSON contiennent désormais `videoQueueOrder`; l'import fusionne la file existante avec l'ordre importé.
+
+- Ajout en masse de liens dans une fiche chaîne : validation des URL YouTube, détection des doublons et rapport des liens ignorés.
+- Nouveaux filtres intelligents « À reprendre » et « À voir » basés sur le statut de visionnage.
+- LeafPlayer propose des commandes précédente/suivante qui suivent l'ordre de LeafQueue.
+
+
+## Version 0.16.0 — outils d'import/export des playlists
+- Importer une liste de liens vidéo YouTube collés, avec un nom de playlist et une chaîne de destination.
+- Détecter les doublons par identifiant vidéo et réutiliser les URL déjà enregistrées dans la bibliothèque.
+- Ajouter uniquement les nouvelles vidéos à la chaîne de destination ; conserver les vidéos déjà classées dans leurs chaînes.
+- Créer une playlist globale à partir des liens importés et afficher un bilan des liens valides, invalides et doublons.
+- Exporter chaque playlist au format texte (.txt), un lien par ligne.
+- L'import ne prétend pas extraire automatiquement les vidéos d'une playlist YouTube distante : il traite les liens fournis par l'utilisateur.
+
+
+## Version 0.17.0 — Contrôle des doublons
+- Analyse les identifiants YouTube pour repérer les vidéos enregistrées plusieurs fois dans une même chaîne, même si les URL diffèrent.
+- Présente les doublons avant toute action ; aucun nettoyage automatique à l'ouverture.
+- Nettoyage manuel et non destructif : conserve le premier lien et son classement.
+- Une vidéo présente dans plusieurs chaînes reste dans chacune d'elles afin de préserver les classements propres à chaque chaîne.
+- Les liens non reconnus comme URL YouTube ne sont pas supprimés par le contrôle.
+
+
+## Version 0.18.0 — Imports sans doublons
+- Les vidéos importées sont comparées par identifiant YouTube, pas seulement par URL.
+- Les variantes youtu.be, watch, shorts, live et embed d'une même vidéo sont regroupées pendant la fusion des sauvegardes.
+- Les playlists globales évitent elles aussi de réinsérer la même vidéo sous une URL différente.
+- La première URL rencontrée est conservée ; les données existantes ne sont pas remplacées.
+
+
+## Version 0.19.0 — import de playlists par chaîne
+- Corrige l'import d'une playlist : une vidéo déjà présente dans une autre chaîne peut aussi être ajoutée à la chaîne de destination.
+- Chaque chaîne conserve son propre classement et sa propre fiche vidéo ; les doublons restent évités à l'intérieur de la chaîne cible.
+- Le bilan d'import précise maintenant le nombre de vidéos ajoutées à la chaîne sélectionnée.
+
+
+## Version 0.20.0 — Connexion Player et bibliothèque globale
+- Le sélecteur de catégorie lors de l'ajout d'une chaîne est un menu déroulant compact.
+- Les vidéos ouvertes directement dans LeafPlayer apparaissent aussi dans la bibliothèque globale, même sans fiche de chaîne.
+- Les vidéos issues de l'historique LeafPlayer peuvent être classées dans les catégories de la bibliothèque.
+- Les sauvegardes JSON incluent les catégories attribuées à ces vidéos et la sélection des modules Leaf visibles.
+- L'import fusionne ces données sans écraser les réglages et classements déjà présents.
