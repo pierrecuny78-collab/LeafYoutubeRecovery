@@ -133,6 +133,8 @@ private fun Detail(
     var category by remember(c.id) { mutableStateOf(c.category) }
     var notes by remember(c.id) { mutableStateOf(c.notes) }
     var videos by remember(c.id) { mutableStateOf(c.videos) }
+    var bulkVideoText by remember(c.id) { mutableStateOf("") }
+    var bulkVideoMessage by remember(c.id) { mutableStateOf("") }
     var playlists by remember(c.id) { mutableStateOf(c.playlists) }
     var collection by remember(c.id) { mutableStateOf(c.collection) }
     var description by remember(c.id) { mutableStateOf(c.description) }
@@ -192,6 +194,31 @@ private fun Detail(
                     minLines = 4,
                     label = { Text("Une URL par ligne") }
                 )
+                OutlinedTextField(
+                    value=bulkVideoText,
+                    onValueChange={bulkVideoText=it},
+                    modifier=Modifier.fillMaxWidth(),
+                    minLines=3,
+                    label={Text("Coller plusieurs liens en une fois")}
+                )
+                OutlinedButton(onClick={
+                    val candidates=bulkVideoText.split(Regex("[\\s,;]+"))
+                        .map{it.trim().trimEnd('.',',',')',']','}')}
+                        .filter{it.isNotBlank()}
+                    val existing=videos.lines().map{it.trim()}.filter{it.isNotBlank()}
+                    val known=existing.mapNotNull{extractYouTubeVideoId(it)}.toMutableSet()
+                    val added=mutableListOf<String>()
+                    var invalid=0
+                    candidates.forEach{candidate->
+                        val id=extractYouTubeVideoId(candidate)
+                        if(id==null) invalid++
+                        else if(known.add(id)) added.add(candidate)
+                    }
+                    videos=(existing+added).distinct().joinToString("\\n")
+                    bulkVideoText=""
+                    bulkVideoMessage="${added.size} lien(s) ajouté(s), $invalid lien(s) ignoré(s), doublons évités."
+                },enabled=bulkVideoText.isNotBlank(),modifier=Modifier.fillMaxWidth()) { Text("Importer les liens collés") }
+                if(bulkVideoMessage.isNotBlank()) Text(bulkVideoMessage,color=Green,style=MaterialTheme.typography.bodySmall)
             }
             item {
                 Text("Collections de vidéos", color = Green)
