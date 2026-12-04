@@ -217,6 +217,24 @@ class LeafPlayerActivity : Activity() {
             LeafQueueStore.add(prefs, currentVideoId)
             Toast.makeText(this, "Vidéo ajoutée à LeafQueue", Toast.LENGTH_SHORT).show()
         })
+        actions.addView(makeButton("⏮", 0.7f) {
+            val queue = LeafQueueStore.read(prefs)
+            val index = queue.indexOf(currentVideoId)
+            val previousId = if (index > 0) queue[index - 1] else null
+            if (previousId != null) {
+                startActivity(Intent(this, LeafPlayerActivity::class.java).putExtra("video_url", "https://www.youtube.com/watch?v=$previousId"))
+                finish()
+            } else Toast.makeText(this, "Aucune vidéo précédente dans LeafQueue", Toast.LENGTH_SHORT).show()
+        })
+        actions.addView(makeButton("⏭", 0.7f) {
+            val queue = LeafQueueStore.read(prefs)
+            val index = queue.indexOf(currentVideoId)
+            val nextId = if (index >= 0) queue.getOrNull(index + 1) else queue.firstOrNull()
+            if (nextId != null) {
+                startActivity(Intent(this, LeafPlayerActivity::class.java).putExtra("video_url", "https://www.youtube.com/watch?v=$nextId"))
+                finish()
+            } else Toast.makeText(this, "Aucune vidéo suivante dans LeafQueue", Toast.LENGTH_SHORT).show()
+        })
         actions.addView(makeButton("✓ Vue", 1f) {
             val statuses = runCatching { JSONObject(prefs.getString("video_watch_statuses", "{}") ?: "{}") }.getOrDefault(JSONObject())
             statuses.put(currentVideoId, "Terminé")
