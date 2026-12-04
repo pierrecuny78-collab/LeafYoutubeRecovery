@@ -150,7 +150,7 @@ class MainActivity:ComponentActivity(){
   }){Text("Nettoyer les doublons")}},
   dismissButton={TextButton(onClick={duplicateAuditDialog=false}){Text("Fermer")}}
  )
- if(addDialog)AlertDialog(onDismissRequest={addDialog=false},title={Text("Ajouter une chaîne existante")},text={Column(verticalArrangement=Arrangement.spacedBy(7.dp)){OutlinedTextField(name,{name=it;addError=""},label={Text("Nom de la chaîne ou @identifiant")},singleLine=true);OutlinedTextField(url,{url=it;addError=""},label={Text("URL ou identifiant (facultatif si recherche)")},singleLine=true);Button(enabled=name.isNotBlank()||url.isNotBlank(),onClick={lookupBusy=true;lookupMessage="Recherche de la chaîne…";Thread{val result=resolveYouTubeChannel(url.ifBlank{name});android.os.Handler(android.os.Looper.getMainLooper()).post{lookupBusy=false;if(result!=null){name=result.name.ifBlank{name};url=result.url;avatarUrl=result.avatarUrl;autoDescription=result.description;lookupMessage="Chaîne trouvée automatiquement."}else{lookupMessage="Aucun résultat fiable. Essaie avec le @identifiant ou le lien exact."}}}.start()},modifier=Modifier.fillMaxWidth()){Text(if(lookupBusy)"Recherche…" else "Trouver automatiquement la chaîne")};if(avatarUrl.isNotBlank())Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){AsyncImage(model=avatarUrl,contentDescription="Photo de profil",modifier=Modifier.size(64.dp));Text(name,fontWeight=FontWeight.Bold)};if(lookupMessage.isNotBlank())Text(lookupMessage,color=Green);if(autoDescription.isNotBlank())Text(autoDescription,color=Color.LightGray,maxLines=3);if(addError.isNotBlank())Text(addError,color=MaterialTheme.colorScheme.error);Text("Catégorie");cats.forEach{c->Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){RadioButton(newCat==c,{newCat=c});Text(c)}};TextButton(onClick={search(name)},enabled=name.isNotBlank()){Text("Ouvrir la recherche YouTube")}}},confirmButton={TextButton(enabled=name.isNotBlank()&&url.isNotBlank(),onClick={val normalized=normalizeYouTubeChannelUrl(url);when{normalized==null->addError="Lien non reconnu. Utilise une URL de chaîne YouTube, un @handle ou un ID UC…";channels.any{it.url.equals(normalized,true)}->addError="Cette chaîne est déjà enregistrée.";else->{saveChannels(channels+Channel(System.currentTimeMillis().toString(),name.trim(),normalized,newCat,description=autoDescription,avatarUrl=avatarUrl));name="";url="";addError="";avatarUrl="";autoDescription="";lookupMessage="";addDialog=false}}}){Text("Ajouter")}},dismissButton={TextButton(onClick={addDialog=false}){Text("Annuler")}})
+ if(addDialog)AlertDialog(onDismissRequest={addDialog=false},title={Text("Ajouter une chaîne existante")},text={Column(verticalArrangement=Arrangement.spacedBy(7.dp)){OutlinedTextField(name,{name=it;addError=""},label={Text("Nom de la chaîne ou @identifiant")},singleLine=true);OutlinedTextField(url,{url=it;addError=""},label={Text("URL ou identifiant (facultatif si recherche)")},singleLine=true);Button(enabled=name.isNotBlank()||url.isNotBlank(),onClick={lookupBusy=true;lookupMessage="Recherche de la chaîne…";Thread{val result=resolveYouTubeChannel(url.ifBlank{name});android.os.Handler(android.os.Looper.getMainLooper()).post{lookupBusy=false;if(result!=null){name=result.name.ifBlank{name};url=result.url;avatarUrl=result.avatarUrl;autoDescription=result.description;lookupMessage="Chaîne trouvée automatiquement."}else{lookupMessage="Aucun résultat fiable. Essaie avec le @identifiant ou le lien exact."}}}.start()},modifier=Modifier.fillMaxWidth()){Text(if(lookupBusy)"Recherche…" else "Trouver automatiquement la chaîne")};if(avatarUrl.isNotBlank())Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){AsyncImage(model=avatarUrl,contentDescription="Photo de profil",modifier=Modifier.size(64.dp));Text(name,fontWeight=FontWeight.Bold)};if(lookupMessage.isNotBlank())Text(lookupMessage,color=Green);if(autoDescription.isNotBlank())Text(autoDescription,color=Color.LightGray,maxLines=3);if(addError.isNotBlank())Text(addError,color=MaterialTheme.colorScheme.error);Text("Catégorie");var categoryMenuExpanded by remember{mutableStateOf(false)};Box{OutlinedButton(onClick={categoryMenuExpanded=true},modifier=Modifier.fillMaxWidth()){Text("Catégorie : $newCat")};DropdownMenu(expanded=categoryMenuExpanded,onDismissRequest={categoryMenuExpanded=false}){cats.forEach{c->DropdownMenuItem(text={Text(c)},onClick={newCat=c;categoryMenuExpanded=false})}}};TextButton(onClick={search(name)},enabled=name.isNotBlank()){Text("Ouvrir la recherche YouTube")}}},confirmButton={TextButton(enabled=name.isNotBlank()&&url.isNotBlank(),onClick={val normalized=normalizeYouTubeChannelUrl(url);when{normalized==null->addError="Lien non reconnu. Utilise une URL de chaîne YouTube, un @handle ou un ID UC…";channels.any{it.url.equals(normalized,true)}->addError="Cette chaîne est déjà enregistrée.";else->{saveChannels(channels+Channel(System.currentTimeMillis().toString(),name.trim(),normalized,newCat,description=autoDescription,avatarUrl=avatarUrl));name="";url="";addError="";avatarUrl="";autoDescription="";lookupMessage="";addDialog=false}}}){Text("Ajouter")}},dismissButton={TextButton(onClick={addDialog=false}){Text("Annuler")}})
 }
 
 @Composable
@@ -483,12 +483,21 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
         val arr = globalPlaylists.optJSONArray(name) ?: JSONArray()
         return (0 until arr.length()).mapNotNull { arr.optString(it).takeIf { value -> value.isNotBlank() } }.toSet()
     }
-    val allVideos = channels.flatMap { channel ->
+    val channelVideos = channels.flatMap { channel ->
         val saved = runCatching { JSONObject(channel.videoFolders) }.getOrDefault(JSONObject())
         channel.videos.lines().map { it.trim() }.filter { it.isNotBlank() }.distinct().map { url ->
             LibraryVideo(channel.id,channel.name,channel.category,url,saved.optString(url,"À classer"))
         }
     }
+    // LeafPlayer history is also a first-class library source: watched videos no longer disappear
+    // merely because they were launched from a direct link rather than a channel sheet.
+    val knownVideoIds = channelVideos.mapNotNull { extractYouTubeVideoId(it.url) }.toSet()
+    val standaloneFolders = runCatching { JSONObject(videoPrefs.getString("video_library_folders","{}") ?: "{}") }.getOrDefault(JSONObject())
+    val historyVideos = historyVideoIds.filterNot { it in knownVideoIds }.map { id ->
+        val url = "https://www.youtube.com/watch?v=$id"
+        LibraryVideo("", "Historique LeafPlayer", "Historique", url, standaloneFolders.optString(id,"À classer"))
+    }
+    val allVideos = channelVideos + historyVideos
     val filteredVideos = allVideos.filter { video ->
         val id = extractYouTubeVideoId(video.url) ?: video.url
         (folderFilter=="Toutes" || video.folder==folderFilter) &&
@@ -663,7 +672,7 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
                         }
                         Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
                             Text("Chaîne : ${video.channelCategory}",color=Color.LightGray,style=MaterialTheme.typography.labelSmall,modifier=Modifier.weight(1f))
-                            TextButton(onClick={openChannel(video.channelId)}) { Text("Fiche chaîne") }
+                            if(video.channelId.isNotBlank()) TextButton(onClick={openChannel(video.channelId)}) { Text("Fiche chaîne") } else Text("Ajoutée depuis LeafPlayer",color=Green,style=MaterialTheme.typography.labelSmall)
                         }
                     }
                 }
@@ -710,6 +719,11 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
                             val map=runCatching{JSONObject(channel.videoFolders)}.getOrDefault(JSONObject())
                             map.put(target.url,folder)
                             saveChannels(channels.map{if(it.id==target.channelId)it.copy(videoFolders=map.toString())else it})
+                        } else {
+                            val id=extractYouTubeVideoId(target.url) ?: target.url
+                            val map=runCatching{JSONObject(videoPrefs.getString("video_library_folders","{}") ?: "{}")}.getOrDefault(JSONObject())
+                            map.put(id,folder)
+                            videoPrefs.edit().putString("video_library_folders",map.toString()).apply()
                         }
                         selectedCategoryVideo=null
                     },modifier=Modifier.fillMaxWidth()) { Text(folder) }
