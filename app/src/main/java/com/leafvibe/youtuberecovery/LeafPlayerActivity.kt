@@ -166,8 +166,8 @@ class LeafPlayerActivity : Activity() {
                 <body>
                   <iframe src="https://www.youtube.com/embed/$videoId?playsinline=1&rel=0&enablejsapi=1"
                     title="YouTube video player"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                    referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
+                    referrerpolicy="strict-origin-when-cross-origin" allowfullscreen="true"></iframe>
                 </body></html>
             """.trimIndent()
             player.loadDataWithBaseURL("https://www.youtube.com", html, "text/html", "UTF-8", null)
@@ -411,6 +411,16 @@ class LeafPlayerActivity : Activity() {
         }
         window.statusBarColor = Color.BLACK
         window.navigationBarColor = Color.BLACK
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // Keep the same WebView instance across portrait/landscape changes:
+        // the embedded player and its playback position must not be reloaded.
+        root.requestLayout()
+        player.requestLayout()
+        customView?.requestLayout()
+        applyImmersiveMode()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
