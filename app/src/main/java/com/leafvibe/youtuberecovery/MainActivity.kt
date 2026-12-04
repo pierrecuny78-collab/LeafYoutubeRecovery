@@ -662,7 +662,7 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
                         Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
                             if(videoId!=null) AsyncImage(model="https://img.youtube.com/vi/$videoId/hqdefault.jpg",contentDescription="Miniature vidéo",modifier=Modifier.width(104.dp).height(60.dp))
                             Column(Modifier.weight(1f).padding(start=8.dp)) {
-                                Text(videoTitle.ifBlank { video.url },fontWeight=FontWeight.Bold,color=Color.White,maxLines=2)
+                                Text(videoTitle.ifBlank { videoId?.let { "Vidéo YouTube · $it" } ?: video.url },fontWeight=FontWeight.Bold,color=Color.White,maxLines=2)
                                 Text(video.channelName,color=Green,style=MaterialTheme.typography.bodySmall)
                                 Text(video.folder,color=Color.LightGray,style=MaterialTheme.typography.labelSmall)
                                 if(quickTool!=null) TextButton(onClick={playTool(context,video.url,quickTool)}) { Text("Ouvrir "+quickTool.removePrefix("Leaf")) }
