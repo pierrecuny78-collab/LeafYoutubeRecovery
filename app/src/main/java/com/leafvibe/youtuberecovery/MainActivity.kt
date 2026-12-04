@@ -205,7 +205,7 @@ private fun Detail(
                     val candidates=bulkVideoText.split(Regex("[\\s,;]+"))
                         .map{it.trim().trimEnd('.',',',')',']','}')}
                         .filter{it.isNotBlank()}
-                    val existing=videos.lines().map{it.trim()}.filter{it.isNotBlank()}
+                    val existing=videos.lines().map{it.trim()}.filter{it.isNotBlank()}.distinctBy{extractYouTubeVideoId(it) ?: it}
                     val known=existing.mapNotNull{extractYouTubeVideoId(it)}.toMutableSet()
                     val added=mutableListOf<String>()
                     var invalid=0
@@ -445,7 +445,7 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
         val id = extractYouTubeVideoId(video.url) ?: video.url
         (folderFilter=="Toutes" || video.folder==folderFilter) &&
         (playlistFilter=="Toutes" || video.url in playlistUrls(playlistFilter)) &&
-        (quickFilter=="Toutes" || (quickFilter=="Favoris" && id in favoriteVideoIds) || (quickFilter=="Historique" && id in historyVideoIds) || (quickFilter=="File" && id in videoQueueIds)) &&
+        (quickFilter=="Toutes" || (quickFilter=="Favoris" && id in favoriteVideoIds) || (quickFilter=="Historique" && id in historyVideoIds) || (quickFilter=="File" && id in videoQueueIds) || (quickFilter=="À reprendre" && watchStatuses.optString(id,"À regarder")=="En cours") || (quickFilter=="À voir" && watchStatuses.optString(id,"À regarder")=="À regarder")) &&
         (watchFilter=="Tous les statuts" || watchStatuses.optString(id, "À regarder")==watchFilter) &&
         (query.isBlank() || listOf(video.url,video.channelName,video.channelCategory,video.folder,videoPrefs.getString("notes_$id","").orEmpty(),videoPrefs.getString("chapters_$id","").orEmpty(),videoPrefs.getString("links_$id","").orEmpty(),videoPrefs.getString("transcript_$id","").orEmpty(),videoPrefs.getString("summary_$id","").orEmpty(),videoPrefs.getString("translation_$id","").orEmpty(),videoPrefs.getString("subtitles_$id","").orEmpty(),videoPrefs.getString("vocabulary_$id","").orEmpty(),videoPrefs.getString("video_title_$id","").orEmpty()).any{it.contains(query,true)})
     }
@@ -490,8 +490,8 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
         }
         OutlinedTextField(value=query,onValueChange={query=it},modifier=Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("Rechercher une vidéo ou une chaîne")},leadingIcon={Icon(Icons.Default.Search,null)})
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-            listOf("Toutes","Favoris","Historique","File").forEach { mode ->
-                FilterChip(selected=quickFilter==mode,onClick={quickFilter=mode},label={Text(when(mode){"Favoris"->"★ Favoris (${favoriteVideoIds.size})";"Historique"->"Récemment ouvertes (${historyVideoIds.size})";"File"->"File (${videoQueueIds.size})";else->"Toutes (${allVideos.size})"})})
+            listOf("Toutes","Favoris","Historique","File","À reprendre","À voir").forEach { mode ->
+                FilterChip(selected=quickFilter==mode,onClick={quickFilter=mode},label={Text(when(mode){"Favoris"->"★ Favoris (${favoriteVideoIds.size})";"Historique"->"Récemment ouvertes (${historyVideoIds.size})";"File"->"File (${videoQueueIds.size})";"À reprendre"->"À reprendre (${allVideos.count{watchStatuses.optString(extractYouTubeVideoId(it.url) ?: it.url,"À regarder")=="En cours"}})";"À voir"->"À voir (${allVideos.count{watchStatuses.optString(extractYouTubeVideoId(it.url) ?: it.url,"À regarder")=="À regarder"}})";else->"Toutes (${allVideos.size})"})})
             }
         }
         if(showAdvancedFilters) {
