@@ -13,6 +13,8 @@ import android.speech.SpeechRecognizer
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -34,6 +36,9 @@ class LeafTranscribeActivity : ComponentActivity() {
     private var isListening by mutableStateOf(false)
     private var speechRecognizer: SpeechRecognizer? = null
     private var selectedLanguage by mutableStateOf("fr-FR")
+    private var searchText by mutableStateOf("")
+    private var sourceFormat by mutableStateOf("txt")
+    private var importedFileName by mutableStateOf("")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -41,8 +46,32 @@ class LeafTranscribeActivity : ComponentActivity() {
         storageKey = Regex("[A-Za-z0-9_-]{11}").find(videoUrl)?.value
             ?: videoUrl.hashCode().toString().replace("-", "m")
         transcript = prefs.getString("transcript_$storageKey", "").orEmpty()
+        sourceFormat = prefs.getString("transcript_format_$storageKey", "txt").orEmpty()
+        importedFileName = prefs.getString("transcript_source_$storageKey", "").orEmpty()
+        selectedLanguage = prefs.getString("transcript_language_$storageKey", "fr-FR").orEmpty()
 
         setContent {
+            val importSubtitle = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                if (uri != null) runCatching {
+                    val imported = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: error("Fichier illisible")
+                    require(imported.isNotBlank()) { "Le fichier est vide" }
+                    val hasTiming = Regex("\\d{2}:\\d{2}:\\d{2}[,.]\\d{3}\\s*-->\\s*\\d{2}:\\d{2}:\\d{2}[,.]\\d{3}").containsMatchIn(imported)
+                    require(hasTiming || imported.trimStart().startsWith("WEBVTT")) { "Aucun repère temporel SRT/VTT détecté" }
+                    transcript = imported
+                    sourceFormat = if (imported.trimStart().startsWith("WEBVTT")) "vtt" else "srt"
+                    importedFileName = uri.lastPathSegment.orEmpty()
+                    saveTranscript()
+                    statusText = "Sous-titres importés et enregistrés"
+                }.onFailure { statusText = "Import impossible : " + it.message }
+            }
+            val exportSubtitle = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(
+                if (sourceFormat == "vtt") "text/vtt" else if (sourceFormat == "srt") "application/x-subrip" else "text/plain"
+            )) { uri ->
+                if (uri != null) runCatching {
+                    contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(transcript) } ?: error("Impossible d\u0027écrire le fichier")
+                    statusText = "Export terminé"
+                }.onFailure { statusText = "Export impossible : " + it.message }
+            }
             MaterialTheme(colorScheme = darkColorScheme(
                 primary = Color(0xFF22C55E),
                 background = Color(0xFF0F1B2B),
@@ -104,6 +133,16 @@ class LeafTranscribeActivity : ComponentActivity() {
                     }
 
                     Text("Texte transcrit", style = MaterialTheme.typography.titleMedium)
+                    OutlinedTextField(value = searchText, onValueChange = { searchText = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Rechercher dans le texte") })
+                    if (searchText.isNotBlank()) {
+                        val count = Regex(Regex.escape(searchText), RegexOption.IGNORE_CASE).findAll(transcript).count()
+                        Text(count.toString() + " occurrence(s)", style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(onClick = { importSubtitle.launch(arrayOf("text/*", "application/x-subrip", "application/octet-stream")) }, modifier = Modifier.weight(1f)) { Text("Importer SRT/VTT") }
+                        OutlinedButton(onClick = { exportSubtitle.launch("LeafTranscribe-" + storageKey + "." + sourceFormat) }, enabled = transcript.isNotBlank(), modifier = Modifier.weight(1f)) { Text("Exporter") }
+                    }
+                    if (importedFileName.isNotBlank()) Text("Source : " + importedFileName, style = MaterialTheme.typography.bodySmall, color = Color.LightGray)
                     OutlinedTextField(
                         value = transcript,
                         onValueChange = { transcript = it; saveTranscript() },
@@ -130,7 +169,12 @@ class LeafTranscribeActivity : ComponentActivity() {
     }
 
     private fun saveTranscript() {
-        prefs.edit().putString("transcript_$storageKey", transcript).apply()
+        prefs.edit()
+            .putString("transcript_$storageKey", transcript)
+            .putString("transcript_format_$storageKey", sourceFormat)
+            .putString("transcript_source_$storageKey", importedFileName)
+            .putString("transcript_language_$storageKey", selectedLanguage)
+            .apply()
     }
 
     private fun exportText() {
