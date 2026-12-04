@@ -956,10 +956,10 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
     removeVideoTarget?.let { target ->
         AlertDialog(onDismissRequest={removeVideoTarget=null},
             title={Text("Retirer cette vidéo ?")},
-            text={Text("La vidéo sera retirée de la bibliothèque de sa chaîne. Les autres vidéos ne seront pas touchées.")},
+            text={Text(if(target.channelId.isBlank()) "La vidéo sera retirée de l’historique et de la bibliothèque LeafPlayer." else "La vidéo sera retirée de la bibliothèque de sa chaîne. Les autres vidéos ne seront pas touchées.")},
             confirmButton={TextButton(onClick={
                 val updatedChannels=channels.map { channel ->
-                    if(channel.id!=target.channelId) channel else {
+                    if(target.channelId.isBlank() || channel.id!=target.channelId) channel else {
                         val remaining=channel.videos.lines().map { it.trim() }.filter { it.isNotBlank() && it!=target.url }
                         val map=runCatching { JSONObject(channel.videoFolders) }.getOrDefault(JSONObject())
                         map.remove(target.url)
@@ -972,6 +972,8 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
                 historyVideoIds=historyVideoIds-key
                 videoQueueOrder=LeafQueueStore.remove(videoPrefs,key)
                 videoPrefs.edit().putStringSet("video_favorites",favoriteVideoIds).putStringSet("video_history",historyVideoIds).apply()
+                val standalone=runCatching{JSONObject(videoPrefs.getString("video_library_folders","{}") ?: "{}")}.getOrDefault(JSONObject()).apply{remove(key)}
+                videoPrefs.edit().putString("video_library_folders",standalone.toString()).apply()
                 val statuses=JSONObject(watchStatuses.toString()).apply { remove(key) }
                 watchStatuses=statuses
                 videoPrefs.edit().putString("video_watch_statuses",statuses.toString()).apply()
