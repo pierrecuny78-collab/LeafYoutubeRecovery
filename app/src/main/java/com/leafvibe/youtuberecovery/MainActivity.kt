@@ -590,7 +590,10 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
         }
         }
         Text("${shown.size} résultat(s)",color=Green)
-        LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        LazyColumn(
+            modifier=Modifier.weight(1f).fillMaxWidth(),
+            verticalArrangement=Arrangement.spacedBy(8.dp)
+        ) {
             items(shown,key={it.channelId+"|"+it.url}) { video ->
                 val quickTool = launchTool
                 val videoId=extractYouTubeVideoId(video.url)
