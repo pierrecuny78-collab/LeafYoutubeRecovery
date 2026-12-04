@@ -694,7 +694,7 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
                             }
                             Column(horizontalAlignment=androidx.compose.ui.Alignment.End) {
                                 Button(onClick={play(video.url)}) { Text("Lire") }
-                                TextButton(onClick={runCatching { context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(video.url))) }.onFailure { android.widget.Toast.makeText(context,"Impossible d'ouvrir YouTube.",android.widget.Toast.LENGTH_SHORT).show() }) { Text("YouTube ↗") }
+                                TextButton(onClick={ runCatching { context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(video.url))) }.onFailure { android.widget.Toast.makeText(context,"Impossible d'ouvrir YouTube.",android.widget.Toast.LENGTH_SHORT).show() } }) { Text("YouTube ↗") }
                             }
                         }
                         Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
@@ -1155,4 +1155,5 @@ private fun playTool(context: android.content.Context, url: String, tool: String
             .putExtra("video_url", url)
             .putExtra("open_tool", tool))
     }
+}
 }
