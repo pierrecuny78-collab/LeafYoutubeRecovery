@@ -788,6 +788,7 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
             else if(globalPlaylists.has(name)) importPlaylistResult="Une playlist porte déjà ce nom."
             else {
                 val known=allVideos.mapNotNull{video->extractYouTubeVideoId(video.url)?.let{id->id to video.url}}.toMap()
+                val targetExistingIds=target.videos.lines().mapNotNull{extractYouTubeVideoId(it.trim())}.toSet()
                 val seen=mutableSetOf<String>()
                 val urls=mutableListOf<String>()
                 var invalid=0
@@ -800,16 +801,17 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
                 }
                 if(urls.isEmpty()) importPlaylistResult="Aucun lien YouTube valide. Vérifie les liens collés."
                 else {
-                    val knownIds=known.keys
-                    val newUrls=urls.filter{url->(extractYouTubeVideoId(url) ?: url) !in knownIds}
+                    // Keep channel-specific copies: a video may belong to more than one channel.
+                    val newUrls=urls.filter{url->(extractYouTubeVideoId(url) ?: url) !in targetExistingIds}
+                    val existingLines=target.videos.lines().map{it.trim()}.filter{it.isNotBlank()}
                     val updatedChannels=channels.map{channel->
-                        if(channel.id==target.id) channel.copy(videos=(channel.videos.lines().map{it.trim()}.filter{it.isNotBlank()}+newUrls).distinct().joinToString("\n")) else channel
+                        if(channel.id==target.id) channel.copy(videos=(existingLines+newUrls).distinct().joinToString("\n")) else channel
                     }
                     saveChannels(updatedChannels)
                     val updatedPlaylists=JSONObject(globalPlaylists.toString()).put(name,JSONArray(urls))
                     savePlaylists(updatedPlaylists)
                     playlistFilter=name
-                    importPlaylistResult="Playlist créée · ${urls.size} vidéo(s) · ${newUrls.size} ajoutée(s) à la bibliothèque · $duplicates doublon(s) ignoré(s) · $invalid lien(s) invalide(s)."
+                    importPlaylistResult="Playlist créée · ${urls.size} vidéo(s) · ${newUrls.size} ajoutée(s) à cette chaîne · $duplicates doublon(s) ignoré(s) · $invalid lien(s) invalide(s)."
                     importPlaylistText=""
                 }
             }
