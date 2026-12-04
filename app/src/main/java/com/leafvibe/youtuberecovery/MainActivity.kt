@@ -461,6 +461,7 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
                 val videoId=extractYouTubeVideoId(video.url)
                 var menuExpanded by remember(video.channelId,video.url) { mutableStateOf(false) }
                 var statusMenuExpanded by remember(video.channelId,video.url) { mutableStateOf(false) }
+                var moreActionsExpanded by remember(video.channelId,video.url) { mutableStateOf(false) }
                 Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=Panel)) {
                     Column(Modifier.padding(10.dp)) {
                         Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
@@ -489,34 +490,43 @@ private fun VideoLibrary(channels:List<Channel>,saveChannels:(List<Channel>)->Un
                             }
                         }
                         Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
-                            TextButton(onClick={
-                                val next = favoriteVideoIds.toMutableSet()
-                                if(videoKey in next) next.remove(videoKey) else next.add(videoKey)
-                                favoriteVideoIds=next
-                                videoPrefs.edit().putStringSet("video_favorites",next).apply()
-                            }) { Text(if(videoKey in favoriteVideoIds) "★ Favori" else "☆ Favori") }
-                            TextButton(onClick={
-                                val next = historyVideoIds + videoKey
-                                historyVideoIds=next
-                                videoPrefs.edit().putStringSet("video_history",next).apply()
-                            }) { Text(if(videoKey in historyVideoIds) "Déjà ouverte" else "Marquer ouverte") }
-                            TextButton(onClick={menuExpanded=true}) { Text("Classer") }
-                            TextButton(onClick={playTool(context,video.url,"LeafNotes")}) { Text("Notes") }
-                            TextButton(onClick={playTool(context,video.url,"LeafChapters")}) { Text("Chapitres") }
-                            TextButton(onClick={playTool(context,video.url,"LeafLinks")}) { Text("Liens") }
-                            TextButton(onClick={playTool(context,video.url,"LeafTranscript")}) { Text("Texte") }
-                            TextButton(onClick={playTool(context,video.url,"LeafTranslate")}) { Text("Traduire") }
-                            TextButton(onClick={playTool(context,video.url,"LeafSummary")}) { Text("Résumé") }
-                            TextButton(onClick={playTool(context,video.url,"LeafSubtitles")}) { Text("Sous-titres") }
-                            TextButton(onClick={playTool(context,video.url,"LeafVocabulary")}) { Text("Vocabulaire") }
-                            TextButton(onClick={
-                                val next=videoQueueIds.toMutableSet()
-                                if(videoKey in next) next.remove(videoKey) else next.add(videoKey)
-                                videoQueueIds=next
-                                videoPrefs.edit().putStringSet("video_queue",next).apply()
-                            }) { Text(if(videoKey in videoQueueIds) "✓ File" else "+ File") }
-                            TextButton(onClick={playlistDialogVideo=video}) { Text("Playlist") }
-                            TextButton(onClick={removeVideoTarget=video}) { Text("Retirer",color=MaterialTheme.colorScheme.error) }
+                            TextButton(onClick={selectedVideoDetails=video}) { Text("Fiche") }
+                            Box {
+                                TextButton(onClick={moreActionsExpanded=true}) { Text("Plus ⋮") }
+                                DropdownMenu(expanded=moreActionsExpanded,onDismissRequest={moreActionsExpanded=false}) {
+                                    DropdownMenuItem(text={Text(if(videoKey in favoriteVideoIds) "Retirer des favoris" else "Ajouter aux favoris")},onClick={
+                                        val next=favoriteVideoIds.toMutableSet()
+                                        if(videoKey in next) next.remove(videoKey) else next.add(videoKey)
+                                        favoriteVideoIds=next
+                                        videoPrefs.edit().putStringSet("video_favorites",next).apply()
+                                        moreActionsExpanded=false
+                                    })
+                                    DropdownMenuItem(text={Text(if(videoKey in historyVideoIds) "Déjà ouverte" else "Marquer comme ouverte")},onClick={
+                                        val next=historyVideoIds+videoKey
+                                        historyVideoIds=next
+                                        videoPrefs.edit().putStringSet("video_history",next).apply()
+                                        moreActionsExpanded=false
+                                    })
+                                    DropdownMenuItem(text={Text("Classer dans une catégorie")},onClick={menuExpanded=true;moreActionsExpanded=false})
+                                    DropdownMenuItem(text={Text("Ajouter / retirer de la file")},onClick={
+                                        val next=videoQueueIds.toMutableSet()
+                                        if(videoKey in next) next.remove(videoKey) else next.add(videoKey)
+                                        videoQueueIds=next
+                                        videoPrefs.edit().putStringSet("video_queue",next).apply()
+                                        moreActionsExpanded=false
+                                    })
+                                    DropdownMenuItem(text={Text("Gérer les playlists")},onClick={playlistDialogVideo=video;moreActionsExpanded=false})
+                                    DropdownMenuItem(text={Text("Notes")},onClick={playTool(context,video.url,"LeafNotes");moreActionsExpanded=false})
+                                    DropdownMenuItem(text={Text("Chapitres")},onClick={playTool(context,video.url,"LeafChapters");moreActionsExpanded=false})
+                                    DropdownMenuItem(text={Text("Liens")},onClick={playTool(context,video.url,"LeafLinks");moreActionsExpanded=false})
+                                    DropdownMenuItem(text={Text("Transcription")},onClick={playTool(context,video.url,"LeafTranscript");moreActionsExpanded=false})
+                                    DropdownMenuItem(text={Text("Traduction")},onClick={playTool(context,video.url,"LeafTranslate");moreActionsExpanded=false})
+                                    DropdownMenuItem(text={Text("Résumé")},onClick={playTool(context,video.url,"LeafSummary");moreActionsExpanded=false})
+                                    DropdownMenuItem(text={Text("Sous-titres")},onClick={playTool(context,video.url,"LeafSubtitles");moreActionsExpanded=false})
+                                    DropdownMenuItem(text={Text("Vocabulaire")},onClick={playTool(context,video.url,"LeafVocabulary");moreActionsExpanded=false})
+                                    DropdownMenuItem(text={Text("Retirer de la bibliothèque")},onClick={removeVideoTarget=video;moreActionsExpanded=false})
+                                }
+                            }
                         }
                         val toolVideoKey = videoId ?: video.url
                         val hasNotes = !videoPrefs.getString("notes_$toolVideoKey", "").isNullOrBlank()
