@@ -133,7 +133,7 @@ object ChannelCatalogImporter {
         )
     }
 
-    private fun identityKey(rawUrl: String, id: String, name: String): String {
+    fun identityKey(rawUrl: String, id: String = "", name: String = ""): String {
         val url = normalizeChannelUrl(rawUrl)
         if (url != null) {
             val uri = Uri.parse(url)
