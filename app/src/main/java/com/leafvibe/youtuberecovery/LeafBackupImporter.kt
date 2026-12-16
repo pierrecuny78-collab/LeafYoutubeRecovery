@@ -162,7 +162,7 @@ object LeafBackupImporter {
         val root=JSONObject(jsonText.trim().removePrefix("\uFEFF"))
         require(root.optString("format")=="LeafYoutubeRecovery" && root.has("channels")) { "Ce fichier n’est pas une sauvegarde LeafYoutubeRecovery." }
         val prefs=context.getSharedPreferences("leaf_youtube_recovery",Context.MODE_PRIVATE)
-        fun key(c:Channel)=c.url.trim().lowercase().ifBlank{c.id.ifBlank{c.name.trim().lowercase()}}
+        fun key(c:Channel)=ChannelCatalogImporter.identityKey(c.url,c.id,c.name)
         val merged=linkedMapOf<String,Channel>()
         currentChannels.forEach{merged[key(it)]=it}
         var added=0
@@ -272,9 +272,6 @@ object LeafBackupImporter {
 
     private fun readArray(array:JSONArray?):JSONArray=array ?: JSONArray()
     private fun readArray(value:String?):JSONArray=runCatching{JSONArray(value?: "[]")}.getOrDefault(JSONArray())
-    private fun channelKey(o:JSONObject):String {
-        val url=o.optString("url").trim().lowercase()
-        val id=o.optString("id").trim()
-        return when { url.isNotBlank()->url; id.isNotBlank()->id; else->o.optString("name").trim().lowercase() }
-    }
+    private fun channelKey(o:JSONObject):String =
+        ChannelCatalogImporter.identityKey(o.optString("url"),o.optString("id"),o.optString("name"))
 }
