@@ -82,7 +82,7 @@ class MainActivity:ComponentActivity(){
   MaterialTheme(colorScheme=darkColorScheme(primary=Green,onPrimary=LeafBrown,background=Navy,surface=Panel,onSurface=Color(0xFFDCCBB1),onBackground=Color(0xFFDCCBB1),secondary=LeafSand,outline=LeafSand)){
    if(showVideoLibrary) VideoLibrary(channels,{updated->channels=updated;save(updated)},{showVideoLibrary=false;requestedVideoTool=null},{u->startActivity(Intent(this@MainActivity,LeafPlayerActivity::class.java).putExtra("video_url",u))},{channelId->selected=channels.firstOrNull{it.id==channelId};showVideoLibrary=false;requestedVideoTool=null},requestedVideoTool)
    else if(selected==null) Home(cats,channels,{cats=it;saveCategories(it)},{channels=it;save(it)},{selected=it},{q->startActivity(Intent(this@MainActivity,LeafSearchActivity::class.java).putExtra("search_query",q))},{tool->requestedVideoTool=tool;showVideoLibrary=true})
-   else Detail(selected!!,cats,{selected=null},{u->channels=channels.map{if(it.id==u.id)u else it};save(channels);selected=u},{channels=channels.filterNot{it.id==selected!!.id};save(channels);selected=null},{u->startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(if(u.startsWith("http"))u else "https://www.youtube.com/$u")))})
+   else Detail(selected!!,cats,{selected=null},{u->channels=channels.map{if(it.id==u.id)u else it};save(channels);selected=u},{ChannelCatalogImporter.backupBeforeManualDelete(this@MainActivity,channels,cats);channels=channels.filterNot{it.id==selected!!.id};save(channels);selected=null},{u->startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(if(u.startsWith("http"))u else "https://www.youtube.com/$u")))})
   }
  }}
 }
@@ -226,6 +226,7 @@ private fun Detail(
     }
     var videoCategoryFilter by remember(c.id) { mutableStateOf("Toutes") }
     var favorite by remember(c.id) { mutableStateOf(c.favorite) }
+    var confirmDelete by remember(c.id) { mutableStateOf(false) }
     val folderNames = remember(c.id) { runCatching { val raw=context.getSharedPreferences("leaf_youtube_recovery",Context.MODE_PRIVATE).getString("video_categories",null); if(raw.isNullOrBlank()) listOf("À classer","À regarder","À revoir","Favoris","Tutoriels","Musique","Divertissement","Jeux vidéo","Autres") else { val arr=JSONArray(raw); (0 until arr.length()).map{arr.getString(it)}.filter{it.isNotBlank()}.distinct().let{if("À classer" in it)it else listOf("À classer")+it} } }.getOrDefault(listOf("À classer","À regarder","À revoir","Favoris","Tutoriels","Musique","Divertissement","Jeux vidéo","Autres")) }
     val videoList = videos.lines().map { it.trim() }.filter { it.isNotBlank() }
 
@@ -466,12 +467,23 @@ private fun Detail(
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Enregistrer") }
                 OutlinedButton(
-                    onClick = delete,
+                    onClick = { confirmDelete = true },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Supprimer cette fiche") }
             }
         }
     }
+    if (confirmDelete) AlertDialog(
+        onDismissRequest = { confirmDelete = false },
+        title = { Text("Supprimer cette chaîne ?") },
+        text = { Text("Cette action retire la fiche de ta bibliothèque. Une sauvegarde locale de toutes les chaînes sera créée avant la suppression et pourra être restaurée depuis l’accueil.") },
+        confirmButton = {
+            TextButton(onClick = { confirmDelete = false; delete() }) { Text("Confirmer la suppression") }
+        },
+        dismissButton = {
+            TextButton(onClick = { confirmDelete = false }) { Text("Annuler") }
+        }
+    )
 }
 
 private data class LibraryVideo(val channelId:String,val channelName:String,val channelCategory:String,val url:String,val folder:String)
