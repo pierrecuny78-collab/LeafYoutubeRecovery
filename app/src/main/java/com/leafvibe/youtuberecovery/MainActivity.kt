@@ -48,7 +48,32 @@ class MainActivity:ComponentActivity(){
  private val prefs by lazy{getSharedPreferences("leaf_youtube_recovery",MODE_PRIVATE)}
  private fun readCategories():List<String> = runCatching{val a=JSONArray(prefs.getString("categories",null)?:return defaults);(0 until a.length()).map{a.getString(it)}}.getOrDefault(defaults)
  private fun saveCategories(v:List<String>){prefs.edit().putString("categories",JSONArray(v).toString()).apply()}
- private fun load():List<Channel> = runCatching{val a=JSONArray(prefs.getString("channels","[]"));(0 until a.length()).map{a.getJSONObject(it).let{o->Channel(o.getString("id"),o.getString("name"),o.getString("url"),o.optString("category","Non classées"),o.optString("notes"),o.optString("videos"),o.optString("playlists"),o.optBoolean("favorite",false),o.optString("collection"),o.optString("description"),o.optString("videoFolders","{}"),o.optString("avatarUrl"),o.optString("socialLinks"))}}}.getOrDefault(emptyList())
+ private fun load():List<Channel> = runCatching {
+  val array = JSONArray(prefs.getString("channels", "[]"))
+  (0 until array.length()).mapNotNull { index ->
+   val item = array.optJSONObject(index) ?: return@mapNotNull null
+   runCatching {
+    val url = item.optString("url").trim()
+    val name = item.optString("name").trim().ifBlank { url.ifBlank { "Chaîne sans nom" } }
+    val id = item.optString("id").trim().ifBlank { url.ifBlank { "legacy-$index" } }
+    Channel(
+     id = id,
+     name = name,
+     url = url,
+     category = item.optString("category", "Non classées").ifBlank { "Non classées" },
+     notes = item.optString("notes"),
+     videos = item.optString("videos"),
+     playlists = item.optString("playlists"),
+     favorite = item.optBoolean("favorite", false),
+     collection = item.optString("collection"),
+     description = item.optString("description"),
+     videoFolders = item.optString("videoFolders", "{}").ifBlank { "{}" },
+     avatarUrl = item.optString("avatarUrl"),
+     socialLinks = item.optString("socialLinks")
+    )
+   }.getOrNull()
+  }
+ }.getOrDefault(emptyList())
  private fun save(v:List<Channel>){val a=JSONArray();v.forEach{c->a.put(JSONObject().put("id",c.id).put("name",c.name).put("url",c.url).put("category",c.category).put("notes",c.notes).put("videos",c.videos).put("playlists",c.playlists).put("favorite",c.favorite).put("collection",c.collection) .put("description",c.description).put("videoFolders",c.videoFolders).put("avatarUrl",c.avatarUrl).put("socialLinks",c.socialLinks))};prefs.edit().putString("channels",a.toString()).apply()}
  override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);if(!prefs.getBoolean("dock_v04_migrated",false)){prefs.edit().putStringSet("home_tools",setOf("LeafPlayer")).putBoolean("dock_v04_migrated",true).apply()}
  if(!prefs.getBoolean("dock_v05_migrated",false)){prefs.edit().putBoolean("dock_v05_migrated",true).apply()}

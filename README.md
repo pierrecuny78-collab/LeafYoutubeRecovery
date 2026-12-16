@@ -234,3 +234,8 @@ Correction du gestionnaire de barre inférieure : aucun module Leaf n'est lancé
 - Le raccourci Transcription depuis une vidéo ouvre directement LeafTranscribe avec cette vidéo liée.
 - La bibliothèque globale conserve une fiche unique par vidéo tout en affichant les différentes chaînes et catégories associées.
 - Limite clairement indiquée : la dictée vocale utilise le microphone Android ; la récupération et la transcription automatique de la piste audio interne d'une vidéo YouTube nécessitent encore un moteur audio dédié. Le mode hors ligne dépend du service vocal installé.
+
+## Correctif de stabilité — 16 décembre 2026
+- Le chargement de la bibliothèque de chaînes traite désormais chaque entrée JSON indépendamment : une fiche incomplète ou mal formée ne bloque plus l'affichage des autres chaînes.
+- Les champs optionnels et les anciennes entrées sont relus avec des valeurs de repli, sans réinitialiser les données sauvegardées.
+- Correctif ciblé sur la lecture locale ; les autres fonctionnalités et formats de sauvegarde sont conservés.
