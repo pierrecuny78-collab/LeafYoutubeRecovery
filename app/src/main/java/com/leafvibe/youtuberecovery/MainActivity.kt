@@ -110,20 +110,20 @@ class MainActivity:ComponentActivity(){
  }
  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){TextButton(onClick={editing=null;catName="";catDialog=true}){Text("Gérer les catégories")}}
  Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Text("Chaînes ("+shown.size+")",style=MaterialTheme.typography.titleLarge);Spacer(Modifier.weight(1f));TextButton(onClick={exportPayload=buildLeafYoutubeBackup(context,channels,cats);exportLauncher.launch("LeafYoutubeRecovery-backup-${System.currentTimeMillis()}.json")}){Icon(Icons.Default.Share,null);Text("Exporter")};TextButton(onClick={backupText="";backupDialog=true}){Text("Importer")}}
- Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+ Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
   OutlinedButton(onClick={
    runCatching{ChannelCatalogImporter.importBundled(context,channels,cats)}
     .onSuccess{result->saveChannels(result.channels);saveCats(result.categories);catalogueRollbackAvailable=true;android.widget.Toast.makeText(context,"Catalogue ajouté : "+result.message,android.widget.Toast.LENGTH_LONG).show()}
     .onFailure{error->android.widget.Toast.makeText(context,"Catalogue impossible à importer : "+(error.message?:"erreur"),android.widget.Toast.LENGTH_LONG).show()}
-  },modifier=Modifier.weight(1f)){Text("Importer le catalogue (64 chaînes)")}
+  },modifier=Modifier.fillMaxWidth()){Text("Importer le catalogue (64 chaînes)")}
   if(catalogueRollbackAvailable) OutlinedButton(onClick={
    val restored=ChannelCatalogImporter.restoreLastImport(context)
    if(restored!=null){saveChannels(restored.channels);saveCats(restored.categories);catalogueRollbackAvailable=false;android.widget.Toast.makeText(context,"Dernier import annulé. Bibliothèque restaurée.",android.widget.Toast.LENGTH_LONG).show()}
-  }){Text("Annuler import")}
+  },modifier=Modifier.fillMaxWidth()){Text("Annuler le dernier import du catalogue")}
   if(deleteRollbackAvailable) OutlinedButton(onClick={
    val restored=ChannelCatalogImporter.restoreLastManualDelete(context)
    if(restored!=null){saveChannels(restored.channels);saveCats(restored.categories);deleteRollbackAvailable=false;android.widget.Toast.makeText(context,"Chaînes supprimées restaurées.",android.widget.Toast.LENGTH_LONG).show()}
-  }){Text("Restaurer suppression")}
+  },modifier=Modifier.fillMaxWidth()){Text("Restaurer la dernière suppression de chaîne")}
  }
  Column(verticalArrangement=Arrangement.spacedBy(8.dp)){shown.forEach{c->Card(Modifier.fillMaxWidth().clickable{open(c)},colors=CardDefaults.cardColors(containerColor=Panel)){Row(Modifier.padding(12.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){AsyncImage(model=c.avatarUrl.takeIf{it.isNotBlank()},contentDescription="Photo de profil de "+c.name,modifier=Modifier.size(52.dp));Column(Modifier.weight(1f).padding(start=10.dp)){Text(c.name,fontWeight=FontWeight.Bold);Text(c.category,color=Green);Text(c.url,color=Color.LightGray,maxLines=1);if(c.description.isNotBlank())Text(c.description,color=Color.LightGray,maxLines=2);if(c.collection.isNotBlank())Text("Collection : "+c.collection,color=Color.LightGray)}};IconButton(onClick={saveChannels(channels.map{if(it.id==c.id)it.copy(favorite=!it.favorite)else it})}){Icon(if(c.favorite)Icons.Default.Favorite else Icons.Default.FavoriteBorder,"Favori",tint=if(c.favorite)Green else Color.LightGray)}}}}
 
