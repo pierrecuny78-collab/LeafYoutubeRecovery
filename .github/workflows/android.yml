@@ -6,6 +6,7 @@ on:
       - 'app/**'
       - 'leaflibrary/**'
       - 'tools/**'
+      - 'README.md'
       - '*.gradle.kts'
       - 'gradle.properties'
       - '.github/workflows/android.yml'
