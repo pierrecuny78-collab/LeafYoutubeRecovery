@@ -5,6 +5,8 @@ import android.net.Uri
 import org.json.JSONArray
 import org.json.JSONObject
 
+data class ChannelCatalogRollback(val channels: List<Channel>, val categories: List<String>)
+
 data class ChannelCatalogResult(
     val channels: List<Channel>,
     val categories: List<String>,
@@ -24,6 +26,9 @@ object ChannelCatalogImporter {
     private const val PREFS = "leaf_youtube_recovery"
     private const val SNAPSHOT_KEY = "channel_catalog_rollback_json"
     private const val SNAPSHOT_TIME_KEY = "channel_catalog_rollback_time"
+    private const val SNAPSHOT_CATEGORIES_KEY = "channel_catalog_rollback_categories"
+    private const val DELETE_SNAPSHOT_KEY = "channel_manual_delete_rollback_json"
+    private const val DELETE_CATEGORIES_KEY = "channel_manual_delete_rollback_categories"
 
     fun hasRollback(context: Context): Boolean =
         !context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(SNAPSHOT_KEY, null).isNullOrBlank()
@@ -40,6 +45,7 @@ object ChannelCatalogImporter {
         prefs.edit()
             .putString(SNAPSHOT_KEY, snapshot.toString())
             .putLong(SNAPSHOT_TIME_KEY, System.currentTimeMillis())
+            .putString(SNAPSHOT_CATEGORIES_KEY, JSONArray(currentCategories).toString())
             .apply()
 
         val byKey = linkedMapOf<String, Channel>()
@@ -95,16 +101,46 @@ object ChannelCatalogImporter {
         return ChannelCatalogResult(byKey.values.toList(), categories, added, merged, invalid)
     }
 
-    fun restoreLastImport(context: Context): List<Channel>? {
+    fun restoreLastImport(context: Context): ChannelCatalogRollback? {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val raw = prefs.getString(SNAPSHOT_KEY, null) ?: return null
         val array = runCatching { JSONArray(raw) }.getOrNull() ?: return null
         val restored = (0 until array.length()).mapNotNull { index ->
             runCatching { array.getJSONObject(index).toChannel() }.getOrNull()
         }
-        prefs.edit().remove(SNAPSHOT_KEY).remove(SNAPSHOT_TIME_KEY).apply()
-        return restored
+        val categoryArray = runCatching { JSONArray(prefs.getString(SNAPSHOT_CATEGORIES_KEY, "[]")) }.getOrDefault(JSONArray())
+        val categories = categoryArray.toStringList()
+        prefs.edit().remove(SNAPSHOT_KEY).remove(SNAPSHOT_TIME_KEY).remove(SNAPSHOT_CATEGORIES_KEY).apply()
+        return ChannelCatalogRollback(restored, categories)
     }
+
+    fun backupBeforeManualDelete(context: Context, channels: List<Channel>, categories: List<String>) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(DELETE_SNAPSHOT_KEY, JSONArray().apply { channels.forEach { put(it.toJson()) } }.toString())
+            .putString(DELETE_CATEGORIES_KEY, JSONArray(categories).toString())
+            .apply()
+    }
+
+    fun hasManualDeleteRollback(context: Context): Boolean =
+        !context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(DELETE_SNAPSHOT_KEY, null).isNullOrBlank()
+
+    fun restoreLastManualDelete(context: Context): ChannelCatalogRollback? {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val raw = prefs.getString(DELETE_SNAPSHOT_KEY, null) ?: return null
+        val array = runCatching { JSONArray(raw) }.getOrNull() ?: return null
+        val restored = (0 until array.length()).mapNotNull { index ->
+            runCatching { array.getJSONObject(index).toChannel() }.getOrNull()
+        }
+        val categories = runCatching { JSONArray(prefs.getString(DELETE_CATEGORIES_KEY, "[]")) }.getOrDefault(JSONArray()).toStringList()
+        prefs.edit().remove(DELETE_SNAPSHOT_KEY).remove(DELETE_CATEGORIES_KEY).apply()
+        return ChannelCatalogRollback(restored, categories)
+    }
+
+    fun mergeChannels(first: Channel, second: Channel): Channel = merge(first, second)
+
+    fun mergeChannelJson(first: JSONObject, second: JSONObject): JSONObject =
+        merge(first.toChannel(), second.toChannel()).toJson()
 
     private fun merge(first: Channel, second: Channel): Channel {
         fun combine(a: String, b: String): String =
