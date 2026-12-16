@@ -1,4 +1,4 @@
-# LeafYoutubeRecovery 0.18.0
+# LeafYoutubeRecovery 0.29.0
 
 Application Android native de gestion de chaînes et de vidéos YouTube. Identité LeafColour : bleu nuit #0F1B2B et vert #22C55E.
 
@@ -239,3 +239,23 @@ Correction du gestionnaire de barre inférieure : aucun module Leaf n'est lancé
 - Le chargement de la bibliothèque de chaînes traite désormais chaque entrée JSON indépendamment : une fiche incomplète ou mal formée ne bloque plus l'affichage des autres chaînes.
 - Les champs optionnels et les anciennes entrées sont relus avec des valeurs de repli, sans réinitialiser les données sauvegardées.
 - Correctif ciblé sur la lecture locale ; les autres fonctionnalités et formats de sauvegarde sont conservés.
+
+
+## Version 0.29.0 — catalogue de chaînes et déduplication non destructive
+
+- Ajout d'un catalogue JSON intégré : `app/src/main/assets/youtube_channels_catalogue.json` (64 chaînes publiques de départ, réparties en 13 catégories).
+- Nouveau bouton d'import en une action depuis l'accueil ; les chaînes déjà présentes sont reconnues par identifiant de chaîne ou handle YouTube normalisé.
+- Fusion des doublons de chaînes sans perdre les vidéos, notes, playlists, favoris, collections, descriptions, avatars, liens sociaux ni classements de vidéos.
+- Les chaînes déjà enregistrées ne sont jamais supprimées automatiquement. Une suppression reste une action manuelle depuis la fiche, avec confirmation explicite.
+- L'import du catalogue crée une sauvegarde locale de l'état précédent ; le bouton « Annuler import » restaure les chaînes et catégories antérieures.
+- Une suppression manuelle crée également une sauvegarde locale restaurable depuis l'accueil.
+- Les imports de sauvegardes JSON/ZIP utilisent désormais la même identité canonique des chaînes, pour éviter les doublons dus aux variantes d'URL.
+- Le workflow GitHub Actions accepte les PR ciblant les branches `feature/**`, valide le catalogue, exécute les tests unitaires Android, compile Debug et Release, vérifie le package/l'icône/la signature Debug et publie les deux artefacts.
+
+### Limites du catalogue
+
+Le catalogue est une sélection initiale de chaînes publiques, pas une liste exhaustive de YouTube. Les handles et URL peuvent évoluer ; une chaîne inaccessible peut être corrigée ou retirée manuellement. L'import ne récupère pas automatiquement les vidéos privées, les abonnements du compte ni les données personnelles YouTube.
+
+### Signature et installation
+
+L'APK Debug de GitHub Actions est signée avec la clé Debug de l'environnement CI. L'APK Release produite par le workflow est non signée tant qu'une configuration de signature privée n'est pas fournie via les secrets GitHub. La compatibilité de mise à jour par-dessus une installation existante ne peut donc pas être garantie sans comparer les certificats des APK.

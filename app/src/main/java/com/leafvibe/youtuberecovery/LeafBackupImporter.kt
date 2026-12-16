@@ -63,7 +63,10 @@ object LeafBackupImporter {
         val channelByKey=linkedMapOf<String,JSONObject>()
         for(i in 0 until currentChannels.length()) {
             val item=currentChannels.optJSONObject(i) ?: continue
-            channelByKey[channelKey(item)]=JSONObject(item.toString())
+            val key = channelKey(item)
+            val previous = channelByKey[key]
+            channelByKey[key] = if (previous == null) JSONObject(item.toString())
+                else ChannelCatalogImporter.mergeChannelJson(previous, item)
         }
         val videoCategorySet=linkedSetOf<String>().apply { readArray(prefs.getString("video_categories","[]")).let { a -> for(i in 0 until a.length()) a.optString(i).takeIf{it.isNotBlank()}?.let(::add) } }
         if(videoCategorySet.isEmpty()) videoCategorySet.addAll(listOf("À classer","À regarder","À revoir","Favoris","Tutoriels","Musique","Divertissement","Jeux vidéo","Autres"))
@@ -162,9 +165,13 @@ object LeafBackupImporter {
         val root=JSONObject(jsonText.trim().removePrefix("\uFEFF"))
         require(root.optString("format")=="LeafYoutubeRecovery" && root.has("channels")) { "Ce fichier n’est pas une sauvegarde LeafYoutubeRecovery." }
         val prefs=context.getSharedPreferences("leaf_youtube_recovery",Context.MODE_PRIVATE)
-        fun key(c:Channel)=c.url.trim().lowercase().ifBlank{c.id.ifBlank{c.name.trim().lowercase()}}
+        fun key(c:Channel)=ChannelCatalogImporter.identityKey(c.url,c.id,c.name)
         val merged=linkedMapOf<String,Channel>()
-        currentChannels.forEach{merged[key(it)]=it}
+        currentChannels.forEach{channel->
+            val channelKey = key(channel)
+            val previous = merged[channelKey]
+            merged[channelKey] = if(previous==null) channel else ChannelCatalogImporter.mergeChannels(previous,channel)
+        }
         var added=0
         var mergedCount=0
         val array=root.optJSONArray("channels") ?: JSONArray()
@@ -272,9 +279,6 @@ object LeafBackupImporter {
 
     private fun readArray(array:JSONArray?):JSONArray=array ?: JSONArray()
     private fun readArray(value:String?):JSONArray=runCatching{JSONArray(value?: "[]")}.getOrDefault(JSONArray())
-    private fun channelKey(o:JSONObject):String {
-        val url=o.optString("url").trim().lowercase()
-        val id=o.optString("id").trim()
-        return when { url.isNotBlank()->url; id.isNotBlank()->id; else->o.optString("name").trim().lowercase() }
-    }
+    private fun channelKey(o:JSONObject):String =
+        ChannelCatalogImporter.identityKey(o.optString("url"),o.optString("id"),o.optString("name"))
 }

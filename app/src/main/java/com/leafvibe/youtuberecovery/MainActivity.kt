@@ -82,7 +82,7 @@ class MainActivity:ComponentActivity(){
   MaterialTheme(colorScheme=darkColorScheme(primary=Green,onPrimary=LeafBrown,background=Navy,surface=Panel,onSurface=Color(0xFFDCCBB1),onBackground=Color(0xFFDCCBB1),secondary=LeafSand,outline=LeafSand)){
    if(showVideoLibrary) VideoLibrary(channels,{updated->channels=updated;save(updated)},{showVideoLibrary=false;requestedVideoTool=null},{u->startActivity(Intent(this@MainActivity,LeafPlayerActivity::class.java).putExtra("video_url",u))},{channelId->selected=channels.firstOrNull{it.id==channelId};showVideoLibrary=false;requestedVideoTool=null},requestedVideoTool)
    else if(selected==null) Home(cats,channels,{cats=it;saveCategories(it)},{channels=it;save(it)},{selected=it},{q->startActivity(Intent(this@MainActivity,LeafSearchActivity::class.java).putExtra("search_query",q))},{tool->requestedVideoTool=tool;showVideoLibrary=true})
-   else Detail(selected!!,cats,{selected=null},{u->channels=channels.map{if(it.id==u.id)u else it};save(channels);selected=u},{channels=channels.filterNot{it.id==selected!!.id};save(channels);selected=null},{u->startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(if(u.startsWith("http"))u else "https://www.youtube.com/$u")))})
+   else Detail(selected!!,cats,{selected=null},{u->channels=channels.map{if(it.id==u.id)u else it};save(channels);selected=u},{ChannelCatalogImporter.backupBeforeManualDelete(this@MainActivity,channels,cats);channels=channels.filterNot{it.id==selected!!.id};save(channels);selected=null},{u->startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(if(u.startsWith("http"))u else "https://www.youtube.com/$u")))})
   }
  }}
 }
@@ -91,7 +91,7 @@ class MainActivity:ComponentActivity(){
  var filter by remember{mutableStateOf("Toutes")};var query by remember{mutableStateOf("")};val context=LocalContext.current;var toolDialog by remember{mutableStateOf(false)};var selectedTool by remember{mutableStateOf("LeafPlayer")};var backupDialog by remember{mutableStateOf(false)};var backupText by remember{mutableStateOf("")};var backupMessage by remember{mutableStateOf("")};var exportPayload by remember{mutableStateOf("")};val exportLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")){uri->if(uri!=null)runCatching{context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use{it.write(exportPayload)}?:error("Impossible d’écrire le fichier.")}.onSuccess{android.widget.Toast.makeText(context,"Sauvegarde JSON enregistrée.",android.widget.Toast.LENGTH_LONG).show()}.onFailure{android.widget.Toast.makeText(context,"Export impossible : "+(it.message?:"erreur"),android.widget.Toast.LENGTH_LONG).show()}};var tools by remember{mutableStateOf(context.getSharedPreferences("leaf_youtube_recovery",Context.MODE_PRIVATE).getStringSet("home_tools",setOf("LeafPlayer","LeafTranscript","LeafTranslate","LeafSummary","LeafSubtitles","LeafChapters","LeafLinks","LeafVocabulary","LeafNotes","LeafSimilar","LeafDiscover","LeafPlaylist","LeafGraph","LeafStats","LeafSound","LeafColour","LeafBridge","LeafTracker","LeafWallpaper","LeafSearch","LeafExport"))!!.toSet())};val availableTools=listOf("LeafPlayer","LeafTranscript","LeafTranscribe","LeafTranslate","LeafSummary","LeafSubtitles","LeafChapters","LeafLinks","LeafVocabulary","LeafNotes","LeafSimilar","LeafDiscover","LeafPlaylist","LeafGraph","LeafStats","LeafSound","LeafColour","LeafBridge","LeafTracker","LeafWallpaper","LeafSearch","LeafExport","LeafActu","LeafLibrary","LeafBrowser","LeafFavorites","LeafBackup","LeafStorage","LeafAppManager","LeafUpdate","LeafHistory","LeafWidgets","LeafNavigation","LeafChannel","LeafWatch","LeafQueue","LeafMarkers","LeafCollections","LeafWeb","LeafMath","LeafPhysique-chimie","LeafHistoire","LeafGeographie","LeafTechnologie","LeafAstronomie","LeafAstrologie","LeafGeologie","LeafRecorder","LeafMontage","LeafRepair","LeafMotion","LeafMind","LeafMood","LeafDream","LeafJourney","LeafDiscovery","LeafQuest","LeafAlive","LeafAdventure")
  val importLauncher=rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()){uris->if(uris.isNotEmpty()){val result=runCatching{LeafBackupImporter.import(context,uris)};result.onSuccess{saveChannels(it.channels);saveCats(it.categories);backupMessage=it.message}.onFailure{backupMessage="Import impossible : "+(it.message ?: "fichier invalide")};backupDialog=true}}
  var catDialog by remember{mutableStateOf(false)};var editing by remember{mutableStateOf<String?>(null)};var catName by remember{mutableStateOf("")}
- var duplicateAuditDialog by remember{mutableStateOf(false)};var homeSettingsDialog by remember{mutableStateOf(false)};var addDialog by remember{mutableStateOf(false)};var name by remember{mutableStateOf("")};var url by remember{mutableStateOf("")};var newCat by remember{mutableStateOf("Non classées")};var addError by remember{mutableStateOf("")};var avatarUrl by remember{mutableStateOf("")};var autoDescription by remember{mutableStateOf("")};var lookupBusy by remember{mutableStateOf(false)};var lookupMessage by remember{mutableStateOf("")}
+ var duplicateAuditDialog by remember{mutableStateOf(false)};var catalogueRollbackAvailable by remember{mutableStateOf(ChannelCatalogImporter.hasRollback(context))};var deleteRollbackAvailable by remember{mutableStateOf(ChannelCatalogImporter.hasManualDeleteRollback(context))};var homeSettingsDialog by remember{mutableStateOf(false)};var addDialog by remember{mutableStateOf(false)};var name by remember{mutableStateOf("")};var url by remember{mutableStateOf("")};var newCat by remember{mutableStateOf("Non classées")};var addError by remember{mutableStateOf("")};var avatarUrl by remember{mutableStateOf("")};var autoDescription by remember{mutableStateOf("")};var lookupBusy by remember{mutableStateOf(false)};var lookupMessage by remember{mutableStateOf("")}
  val shown=channels.filter{(filter=="Toutes"||it.category==filter)&&(query.isBlank()||it.name.contains(query,true)||it.url.contains(query,true)||it.description.contains(query,true)||it.notes.contains(query,true))}
  val duplicateGroups=channels.mapNotNull{channel->val groups=channel.videos.lines().map{it.trim()}.filter{it.isNotBlank()}.mapNotNull{url->extractYouTubeVideoId(url)?.let{id->id to url}}.groupBy({it.first},{it.second}).filterValues{it.size>1};if(groups.isEmpty())null else channel to groups}
  Scaffold(containerColor=Navy,bottomBar={Surface(color=Panel,tonalElevation=8.dp){Column(Modifier.fillMaxWidth().padding(vertical=6.dp)){Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){tools.sortedBy{availableTools.indexOf(it)}.forEach{name->Surface(onClick={if(name in setOf("LeafBridge","LeafNotes","LeafSound","LeafTracker","LeafActu")){if(!launchLeafApp(context,name)){selectedTool=name;toolDialog=true}}else{selectedTool=name;toolDialog=true}},shape=MaterialTheme.shapes.medium,color=if(name=="LeafPlayer")Green else Navy){Column(Modifier.padding(horizontal=12.dp, vertical=8.dp),horizontalAlignment=androidx.compose.ui.Alignment.CenterHorizontally){Text(name.removePrefix("Leaf"),color=if(name=="LeafPlayer")Navy else Color.White,fontWeight=FontWeight.SemiBold,maxLines=1);Text("Leaf",color=if(name=="LeafPlayer")Navy else Green,style=MaterialTheme.typography.labelSmall)}}}};Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),horizontalArrangement=Arrangement.End){TextButton(onClick={toolDialog=true;selectedTool="Personnaliser les Leaf visibles"}){Text("Personnaliser les Leaf visibles",color=Green)}}}}},floatingActionButton={FloatingActionButton(onClick={addDialog=true;name="";url="";addError="";avatarUrl="";autoDescription="";lookupMessage=""},containerColor=Green,contentColor=Navy){Icon(Icons.Default.Add,"Ajouter")}}){p->
@@ -110,6 +110,21 @@ class MainActivity:ComponentActivity(){
  }
  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){TextButton(onClick={editing=null;catName="";catDialog=true}){Text("Gérer les catégories")}}
  Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Text("Chaînes ("+shown.size+")",style=MaterialTheme.typography.titleLarge);Spacer(Modifier.weight(1f));TextButton(onClick={exportPayload=buildLeafYoutubeBackup(context,channels,cats);exportLauncher.launch("LeafYoutubeRecovery-backup-${System.currentTimeMillis()}.json")}){Icon(Icons.Default.Share,null);Text("Exporter")};TextButton(onClick={backupText="";backupDialog=true}){Text("Importer")}}
+ Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
+  OutlinedButton(onClick={
+   runCatching{ChannelCatalogImporter.importBundled(context,channels,cats)}
+    .onSuccess{result->saveChannels(result.channels);saveCats(result.categories);catalogueRollbackAvailable=true;android.widget.Toast.makeText(context,"Catalogue ajouté : "+result.message,android.widget.Toast.LENGTH_LONG).show()}
+    .onFailure{error->android.widget.Toast.makeText(context,"Catalogue impossible à importer : "+(error.message?:"erreur"),android.widget.Toast.LENGTH_LONG).show()}
+  },modifier=Modifier.fillMaxWidth()){Text("Importer le catalogue (64 chaînes)")}
+  if(catalogueRollbackAvailable) OutlinedButton(onClick={
+   val restored=ChannelCatalogImporter.restoreLastImport(context)
+   if(restored!=null){saveChannels(restored.channels);saveCats(restored.categories);catalogueRollbackAvailable=false;android.widget.Toast.makeText(context,"Dernier import annulé. Bibliothèque restaurée.",android.widget.Toast.LENGTH_LONG).show()}
+  },modifier=Modifier.fillMaxWidth()){Text("Annuler le dernier import du catalogue")}
+  if(deleteRollbackAvailable) OutlinedButton(onClick={
+   val restored=ChannelCatalogImporter.restoreLastManualDelete(context)
+   if(restored!=null){saveChannels(restored.channels);saveCats(restored.categories);deleteRollbackAvailable=false;android.widget.Toast.makeText(context,"Chaînes supprimées restaurées.",android.widget.Toast.LENGTH_LONG).show()}
+  },modifier=Modifier.fillMaxWidth()){Text("Restaurer la dernière suppression de chaîne")}
+ }
  Column(verticalArrangement=Arrangement.spacedBy(8.dp)){shown.forEach{c->Card(Modifier.fillMaxWidth().clickable{open(c)},colors=CardDefaults.cardColors(containerColor=Panel)){Row(Modifier.padding(12.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){AsyncImage(model=c.avatarUrl.takeIf{it.isNotBlank()},contentDescription="Photo de profil de "+c.name,modifier=Modifier.size(52.dp));Column(Modifier.weight(1f).padding(start=10.dp)){Text(c.name,fontWeight=FontWeight.Bold);Text(c.category,color=Green);Text(c.url,color=Color.LightGray,maxLines=1);if(c.description.isNotBlank())Text(c.description,color=Color.LightGray,maxLines=2);if(c.collection.isNotBlank())Text("Collection : "+c.collection,color=Color.LightGray)}};IconButton(onClick={saveChannels(channels.map{if(it.id==c.id)it.copy(favorite=!it.favorite)else it})}){Icon(if(c.favorite)Icons.Default.Favorite else Icons.Default.FavoriteBorder,"Favori",tint=if(c.favorite)Green else Color.LightGray)}}}}
 
  }}
@@ -215,6 +230,7 @@ private fun Detail(
     }
     var videoCategoryFilter by remember(c.id) { mutableStateOf("Toutes") }
     var favorite by remember(c.id) { mutableStateOf(c.favorite) }
+    var confirmDelete by remember(c.id) { mutableStateOf(false) }
     val folderNames = remember(c.id) { runCatching { val raw=context.getSharedPreferences("leaf_youtube_recovery",Context.MODE_PRIVATE).getString("video_categories",null); if(raw.isNullOrBlank()) listOf("À classer","À regarder","À revoir","Favoris","Tutoriels","Musique","Divertissement","Jeux vidéo","Autres") else { val arr=JSONArray(raw); (0 until arr.length()).map{arr.getString(it)}.filter{it.isNotBlank()}.distinct().let{if("À classer" in it)it else listOf("À classer")+it} } }.getOrDefault(listOf("À classer","À regarder","À revoir","Favoris","Tutoriels","Musique","Divertissement","Jeux vidéo","Autres")) }
     val videoList = videos.lines().map { it.trim() }.filter { it.isNotBlank() }
 
@@ -455,12 +471,23 @@ private fun Detail(
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Enregistrer") }
                 OutlinedButton(
-                    onClick = delete,
+                    onClick = { confirmDelete = true },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Supprimer cette fiche") }
             }
         }
     }
+    if (confirmDelete) AlertDialog(
+        onDismissRequest = { confirmDelete = false },
+        title = { Text("Supprimer cette chaîne ?") },
+        text = { Text("Cette action retire la fiche de ta bibliothèque. Une sauvegarde locale de toutes les chaînes sera créée avant la suppression et pourra être restaurée depuis l’accueil.") },
+        confirmButton = {
+            TextButton(onClick = { confirmDelete = false; delete() }) { Text("Confirmer la suppression") }
+        },
+        dismissButton = {
+            TextButton(onClick = { confirmDelete = false }) { Text("Annuler") }
+        }
+    )
 }
 
 private data class LibraryVideo(val channelId:String,val channelName:String,val channelCategory:String,val url:String,val folder:String)
